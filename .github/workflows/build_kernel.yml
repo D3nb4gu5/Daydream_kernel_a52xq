@@ -28,7 +28,8 @@ jobs:
           if [ -f a52q_kernel_v1.2_source_changes.zip ]; then
             mkdir -p a17_patches
             unzip -q a52q_kernel_v1.2_source_changes.zip -d a17_patches
-            for p in 0030- 0048- 0049- 0050-; do
+            for p in 0048- 0049-; do
+
               pf=$(find a17_patches -name "${p}*.patch" | head -n 1)
               if [ -n "$pf" ]; then
                 echo "=== Trying $pf ==="
