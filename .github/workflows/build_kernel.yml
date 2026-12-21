@@ -89,8 +89,6 @@ jobs:
           make -j$(nproc --all) O=out \
             ARCH=arm64 \
             CC=clang \
-
-          
             CLANG_TRIPLE=${GCC_PREFIX} \
             CROSS_COMPILE=${GCC_PREFIX} \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
@@ -105,9 +103,6 @@ jobs:
             Image.gz-dtb || make -j$(nproc --all) O=out \
             ARCH=arm64 \
             CC=clang \
-
-
-
             CLANG_TRIPLE=${GCC_PREFIX} \
             CROSS_COMPILE=${GCC_PREFIX} \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
