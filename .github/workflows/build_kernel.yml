@@ -22,7 +22,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python2 python3 zip unzip device-tree-compiler
+          
+      - name: Apply Android 17 Patches & GPU OC
+        run: |
+          if [ -f a52q_kernel_v1.2_source_changes.zip ]; then
+            mkdir -p a17_patches
+            unzip -q a52q_kernel_v1.2_source_changes.zip -d a17_patches
+            for p in 0001- 0015- 0018- 0019- 0020- 0021- 0027- 0028- 0029- 0030- 0045- 0046- 0047- 0048- 0049- 0050-; do
+              pf=$(find a17_patches -name "${p}*.patch" | head -n 1)
+              [ -n "$pf" ] && (git apply --3way --ignore-whitespace "$pf" || patch -p1 --fuzz=3 --batch < "$pf" || true)
+            done
+            rm -rf a17_patches
+          fi
+          GPU_DTS="arch/arm64/boot/dts/vendor/qcom/lito-gpu.dtsi"
+          sed -i 's/qcom,gpu-freq = <540000000>;/qcom,gpu-freq = <650000000>;/g' "$GPU_DTS"
+          sed -i 's/qcom,gpu-freq = <625000000>;/qcom,gpu-freq = <650000000>;/g' "$GPU_DTS"
 
+      
       - name: Setup KernelSU-Next
         run: |
           # Hapus sisa folder KernelSU lama jika ada
@@ -37,7 +53,10 @@ jobs:
           echo "CONFIG_HAVE_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_KPROBE_EVENTS=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_OVERLAY_FS=y" >> arch/arm64/configs/a52xq_defconfig
+          sed -i '/CONFIG_SECURITY_DEFEX/d;/CONFIG_PROCA/d;/CONFIG_FIVE/d;/CONFIG_UH/d;/CONFIG_KDP/d' arch/arm64/configs/a52xq_defconfig
+          printf "# CONFIG_SECURITY_DEFEX is not set\n# CONFIG_PROCA is not set\n# CONFIG_FIVE is not set\n# CONFIG_UH is not set\n# CONFIG_KDP is not set\nCONFIG_PSI=y\nCONFIG_MEMCG=y\nCONFIG_CGROUP_FREEZER=y\nCONFIG_CGROUP_BPF=y\nCONFIG_BPF_SYSCALL=y\nCONFIG_BPF_JIT=y\nCONFIG_USERFAULTFD=y\nCONFIG_EROFS_FS=y\nCONFIG_EROFS_FS_ZIP=y\nCONFIG_FUSE_PASSTHROUGH=y\n" >> arch/arm64/configs/a52xq_defconfig
 
+      
       - name: Setup Environment & Build Kernel
         run: |
           export ARCH=arm64
@@ -82,7 +101,13 @@ jobs:
             DTC_EXT=dtc \
             KCFLAGS="-Wno-error" \
             Image.gz
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=${GCC_PREFIX} CROSS_COMPILE=${GCC_PREFIX} LD=ld.lld DTC_EXT=dtc dtbs || true
+          if ls out/arch/arm64/boot/dts/vendor/qcom/*lito*.dtb 1> /dev/null 2>&1; then
+            cat out/arch/arm64/boot/dts/vendor/qcom/*lito*.dtb > out/arch/arm64/boot/dtb.img
+            cat out/arch/arm64/boot/Image.gz out/arch/arm64/boot/dtb.img > out/arch/arm64/boot/Image.gz-dtb
+          fi
 
+          
       - name: Package with AnyKernel3
         run: |
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
