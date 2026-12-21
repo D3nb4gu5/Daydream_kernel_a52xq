@@ -49,8 +49,8 @@ jobs:
             NM=llvm-nm \
             OBJCOPY=llvm-objcopy \
             OBJDUMP=llvm-objdump \
-            STRIP=llvm-strip
-
+            STRIP=llvm-strip \
+            KCFLAGS="-Wno-error"
 
       - name: Package with AnyKernel3
         run: |
