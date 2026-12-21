@@ -87,7 +87,8 @@ jobs:
           # Kompilasi Image.gz-dtb menggunakan DTC_EXT=dtc untuk menghindari crash dtc bawaan 4.19
           make -j$(nproc --all) O=out \
             ARCH=arm64 \
-            CC="ccache clang" \
+            CC=clang \
+
           
             CLANG_TRIPLE=${GCC_PREFIX} \
             CROSS_COMPILE=${GCC_PREFIX} \
@@ -102,7 +103,8 @@ jobs:
             KCFLAGS="-Wno-error" \
             Image.gz-dtb || make -j$(nproc --all) O=out \
             ARCH=arm64 \
-            CC="ccache clang" \
+            CC=clang \
+
 
 
             CLANG_TRIPLE=${GCC_PREFIX} \
