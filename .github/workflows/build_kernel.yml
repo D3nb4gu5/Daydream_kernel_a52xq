@@ -56,6 +56,14 @@ jobs:
           sed -i '/CONFIG_SECURITY_DEFEX/d;/CONFIG_PROCA/d;/CONFIG_FIVE/d;/CONFIG_UH/d;/CONFIG_KDP/d' arch/arm64/configs/a52xq_defconfig
           printf "# CONFIG_SECURITY_DEFEX is not set\n# CONFIG_PROCA is not set\n# CONFIG_FIVE is not set\n# CONFIG_UH is not set\n# CONFIG_KDP is not set\nCONFIG_PSI=y\nCONFIG_MEMCG=y\nCONFIG_CGROUP_FREEZER=y\nCONFIG_CGROUP_BPF=y\nCONFIG_BPF_SYSCALL=y\nCONFIG_BPF_JIT=y\nCONFIG_USERFAULTFD=y\nCONFIG_EROFS_FS=y\nCONFIG_EROFS_FS_ZIP=y\nCONFIG_FUSE_PASSTHROUGH=y\n" >> arch/arm64/configs/a52xq_defconfig
 
+      - name: Setup cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-a52xq-${{ github.sha }}
+          restore-keys: |
+            ccache-a52xq-
+         
       
       - name: Setup Environment & Build Kernel
         run: |
@@ -64,7 +72,8 @@ jobs:
           export CLANG_PATH=$(pwd)/toolchain/clang/host/linux-x86/clang-r383902/bin
           export GCC_PATH=$(pwd)/toolchain/toolchains-gcc-10.3.0/bin
           export PATH="$CLANG_PATH:$GCC_PATH:$PATH"
-
+          export CCACHE_DIR=~/.ccache && ccache -M 4G
+          
           GCC_PREFIX=$(basename $(ls $GCC_PATH/*-as | head -n 1) | sed 's/as$//')
           echo "Detected GCC Prefix: $GCC_PREFIX"
 
@@ -74,7 +83,8 @@ jobs:
           # Kompilasi Image.gz-dtb menggunakan DTC_EXT=dtc untuk menghindari crash dtc bawaan 4.19
           make -j$(nproc --all) O=out \
             ARCH=arm64 \
-            CC=clang \
+            CC="ccache clang" \
+          
             CLANG_TRIPLE=${GCC_PREFIX} \
             CROSS_COMPILE=${GCC_PREFIX} \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
@@ -88,7 +98,9 @@ jobs:
             KCFLAGS="-Wno-error" \
             Image.gz-dtb || make -j$(nproc --all) O=out \
             ARCH=arm64 \
-            CC=clang \
+            CC="ccache clang" \
+
+
             CLANG_TRIPLE=${GCC_PREFIX} \
             CROSS_COMPILE=${GCC_PREFIX} \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
