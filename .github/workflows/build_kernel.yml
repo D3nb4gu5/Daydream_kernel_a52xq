@@ -31,7 +31,9 @@ jobs:
           export GCC_PATH=$(pwd)/toolchain/toolchains-gcc-10.3.0/bin
           export PATH="$CLANG_PATH:$GCC_PATH:$PATH"
 
-          ls -la $GCC_PATH
+          # Deteksi otomatis prefix GCC yang tersedia di folder toolchain
+          GCC_PREFIX=$(basename $(ls $GCC_PATH/*-as | head -n 1) | sed 's/as$//')
+          echo "Detected GCC Prefix: $GCC_PREFIX"
 
           mkdir -p out
           make O=out ARCH=arm64 a52xq_defconfig
@@ -39,8 +41,8 @@ jobs:
           make -j$(nproc --all) O=out \
             ARCH=arm64 \
             CC=clang \
-            CLANG_TRIPLE=aarch64-linux-gnu- \
-            CROSS_COMPILE=aarch64-linux-gnu- \
+            CLANG_TRIPLE=${GCC_PREFIX} \
+            CROSS_COMPILE=${GCC_PREFIX} \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             LD=ld.lld \
             AR=llvm-ar \
@@ -48,6 +50,7 @@ jobs:
             OBJCOPY=llvm-objcopy \
             OBJDUMP=llvm-objdump \
             STRIP=llvm-strip
+
 
       - name: Package with AnyKernel3
         run: |
