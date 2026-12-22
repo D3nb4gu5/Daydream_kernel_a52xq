@@ -140,13 +140,18 @@ jobs:
       - name: Upload Kernel to Released
         env:
           GH_TOKEN: ${{ github.token }}
+          TZ: Asia/Jakarta
         run: |
-          VERSIONED_ZIP="kernel-a52xq-build${{ github.run_number }}.zip"
+          STAMP=$(date '+%Y%m%d')
+          VERSIONED_ZIP="kernel-a52xq-build${{ github.run_number }}-${STAMP}.zip"
           cp touchGrass-KSU-OC-a52xq-ak3.zip "$VERSIONED_ZIP"
           cp touchGrass-KSU-OC-a52xq-ak3.zip kernel-a52xq-custom.zip
           gh release view Kernel_A52xq >/dev/null 2>&1 || \
-            gh release create Kernel_A52xq --title "kernel_a52xq" --notes "Latest A52xq kernel build"
+            gh release create Kernel_A52xq --title "kernel_a52xq" --notes "Riwayat build A52xq:"
           gh release upload Kernel_A52xq "$VERSIONED_ZIP" kernel-a52xq-custom.zip --clobber
+          OLD_NOTES=$(gh release view Kernel_A52xq --json body --jq '.body')
+          NEW_ENTRY="- **build${{ github.run_number }}** (${STAMP}) — $(git log -1 --pretty=%s)"
+          gh release edit Kernel_A52xq --notes "${OLD_NOTES}"$'\n'"${NEW_ENTRY}"
 
       - name: Save ccache
         if: always()
