@@ -33,7 +33,7 @@ jobs:
               pf=$(find a17_patches -name "${p}*.patch" | head -n 1)
               if [ -n "$pf" ]; then
                 echo "=== Trying $pf ==="
-                patch -p1 --forward --batch --no-backup-if-mismatch < "$pf" || true
+                patch -p1 --forward --batch --no-backup-if-mismatch < "$pf"
               fi
             done
             find . -name "*.rej" -delete
@@ -87,42 +87,33 @@ jobs:
           mkdir -p out
           make O=out ARCH=arm64 a52xq_defconfig
 
-          # Kompilasi Image.gz-dtb menggunakan DTC_EXT=dtc untuk menghindari crash dtc bawaan 4.19
+          # Kompilasi Image.gz dengan GNU ld dari toolchain GCC 10.3.0 (Binutils 2.36.1)
           make -j$(nproc --all) O=out \
             ARCH=arm64 \
             CC=clang \
             CLANG_TRIPLE=${GCC_PREFIX} \
             CROSS_COMPILE=${GCC_PREFIX} \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            LD=ld.lld \
-            AR=llvm-ar \
-            NM=llvm-nm \
-            OBJCOPY=llvm-objcopy \
-            OBJDUMP=llvm-objdump \
-            STRIP=llvm-strip \
+            LD=${GCC_PREFIX}ld \
+            AR=${GCC_PREFIX}ar \
+            NM=${GCC_PREFIX}nm \
+            OBJCOPY=${GCC_PREFIX}objcopy \
+            OBJDUMP=${GCC_PREFIX}objdump \
+            STRIP=${GCC_PREFIX}strip \
             DTC_EXT=dtc \
             KCFLAGS="-Wno-error" \
-            Image.gz
-          make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=${GCC_PREFIX} CROSS_COMPILE=${GCC_PREFIX} LD=ld.lld DTC_EXT=dtc dtbs || true
+            Image.gz dtbs
+
           if ls out/arch/arm64/boot/dts/vendor/qcom/*lito*.dtb 1> /dev/null 2>&1; then
             cat out/arch/arm64/boot/dts/vendor/qcom/*lito*.dtb > out/arch/arm64/boot/dtb.img
-            cat out/arch/arm64/boot/Image.gz out/arch/arm64/boot/dtb.img > out/arch/arm64/boot/Image.gz-dtb
           fi
 
-          
       - name: Package with AnyKernel3
         run: |
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/modules AnyKernel3/patch AnyKernel3/ramdisk
 
-          if [ -f out/arch/arm64/boot/Image.gz-dtb ]; then
-            cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
-          elif [ -f out/arch/arm64/boot/Image.gz ]; then
-            cp out/arch/arm64/boot/Image.gz AnyKernel3/
-          else
-            cp out/arch/arm64/boot/Image AnyKernel3/
-          fi
-
+          cp out/arch/arm64/boot/Image.gz AnyKernel3/Image.gz
           [ -f out/arch/arm64/boot/dtb.img ] && cp out/arch/arm64/boot/dtb.img AnyKernel3/dtb
 
           cat << 'EOF' > AnyKernel3/anykernel.sh
@@ -141,7 +132,7 @@ jobs:
           supported.patchlevels=
           '; }
 
-          block=/dev/block/bootdevice/by-name/boot;
+          block=auto;
           is_slot_device=0;
           ramdisk_compression=auto;
           patch_vbmeta_flag=auto;
@@ -151,9 +142,6 @@ jobs:
           dump_boot;
           write_boot;
           EOF
-
-          cd AnyKernel3
-          zip -r9 ../${{ github.event.inputs.kernel_name }}-$(date +"%Y%m%d").zip *
 
       - name: Upload Kernel Zip Artifact
         uses: actions/upload-artifact@v4
