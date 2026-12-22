@@ -124,12 +124,12 @@ jobs:
           if ls out/arch/arm64/boot/dts/vendor/qcom/*lito*.dtb 1> /dev/null 2>&1; then
             cat out/arch/arm64/boot/dts/vendor/qcom/*lito*.dtb > out/arch/arm64/boot/dtb.img
           fi
-
       - name: Package with AnyKernel3
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p ak3_work
-          TEMPLATE_URL="https://""github.com""/D3nb4gu5/samsung_android_kernel_a52xq/releases/download/kernel_a52xq/ak3-a52xq-template.zip"
-          curl -fL --retry 3 -s "$TEMPLATE_URL" -o template.zip
+          gh release download Kernel_A52xq -p "ak3-a52xq-template.zip" -O template.zip --clobber
           unzip -q template.zip -d ak3_work
           rm -f template.zip ak3_work/Image ak3_work/Image.gz
           cp out/arch/arm64/boot/Image ak3_work/Image
