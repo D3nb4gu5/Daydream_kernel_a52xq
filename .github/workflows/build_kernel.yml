@@ -102,8 +102,11 @@ jobs:
           
           GCC_PREFIX=$(basename $(ls $GCC_PATH/*-as | head -n 1) | sed 's/as$//')
           echo "Detected GCC Prefix: $GCC_PREFIX"
-
           mkdir -p out
+          sed -i 's/^SUBLEVEL = .*/SUBLEVEL = 212/' Makefile
+          sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-Daydream"/' arch/arm64/configs/a52xq_defconfig
+          grep -q '^CONFIG_LOCALVERSION=' arch/arm64/configs/a52xq_defconfig || echo 'CONFIG_LOCALVERSION="-Daydream"' >> arch/arm64/configs/a52xq_defconfig
+
           make O=out ARCH=arm64 a52xq_defconfig
 
           # Kompilasi Image.gz dengan GNU ld dari toolchain GCC 10.3.0 (Binutils 2.36.1)
