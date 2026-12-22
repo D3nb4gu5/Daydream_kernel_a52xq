@@ -3,7 +3,7 @@ name: Build A52xq Custom Kernel
 on:
   workflow_dispatch:
     inputs:
-      kernel_name:
+      use-ksu:
         description: "Daydream KernelSU-Next (legacy + kprobes)"
         type: boolean
         required: true
@@ -61,7 +61,7 @@ jobs:
 
           if [ "${{ inputs.use_ksu }}" = "true" ]; then
             echo "=== Jalur DENGAN KernelSU-Next ==="
-            curl -LSs "https://githubusercontent.com" | bash -s legacy
+            curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
             sed -i 's/profile->version != KSU_APP_PROFILE_VER/profile->version != KSU_APP_PROFILE_VER/' KernelSU-Next/kernel/core_hook.c || true
             sed -i 's/return strscpy_pad(dest, src, count);/return __strscpy_pad(dest, src, count);/' KernelSU-Next/kernel/kernel_compat.c || true
 
@@ -148,11 +148,17 @@ jobs:
           TZ: Asia/Jakarta
         run: |
           STAMP=$(date '+%Y%m%d')
-          VERSIONED_ZIP="kernel-a52xq-build${{ github.run_number }}-${STAMP}.zip"
+                    if [ "${{ inputs.use_ksu }}" = "true" ]; then
+            OUT_NAME="kernel-a52xq-custom.zip"
+            LABEL="KSU"
+          else
+            OUT_NAME="kernel-a52xq-noksu.zip"
+            LABEL="NoKSU"
+          fi
+          VERSIONED_ZIP="kernel-a52xq-${LABEL}-build${{ github.run_number }}-${STAMP}.zip"
           cp touchGrass-KSU-OC-a52xq-ak3.zip "$VERSIONED_ZIP"
-          cp touchGrass-KSU-OC-a52xq-ak3.zip kernel-a52xq-custom.zip
-          gh release view Kernel_A52xq >/dev/null 2>&1 || \
-            gh release create Kernel_A52xq --title "kernel_a52xq" --notes "Riwayat build A52xq:"
+          cp touchGrass-KSU-OC-a52xq-ak3.zip "$OUT_NAME"
+          gh release upload Kernel_A52xq "$VERSIONED_ZIP" "$OUT_NAME" --clobber
           gh release upload Kernel_A52xq "$VERSIONED_ZIP" kernel-a52xq-custom.zip --clobber
           OLD_NOTES=$(gh release view Kernel_A52xq --json body --jq '.body')
           NEW_ENTRY="- **build${{ github.run_number }}** (${STAMP}) — $(git log -1 --pretty=%s)"
