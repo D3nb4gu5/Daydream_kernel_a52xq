@@ -81,10 +81,11 @@ jobs:
 
 
       - name: Setup cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/.ccache
-          key: ccache-a52xq-${{ github.sha }}
+          key: ccache-a52xq-${{ github.run_id }}
+
           restore-keys: |
             ccache-a52xq-
          
@@ -143,3 +144,9 @@ jobs:
           gh release view Kernel_A52xq >/dev/null 2>&1 || \
           gh release create Kernel_A52xq --title "Kernel_A52xq" --notes "Latest A52xq kernel build"
           gh release upload Kernel_A52xq kernel-a52xq-custom.zip --clobber
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: ccache-a52xq-${{ github.run_id }}
