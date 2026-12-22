@@ -4,9 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       kernel_name:
-        description: 'Nama Kernel'
+        description: "Daydream KernelSU-Next (legacy + kprobes)"
+        type: boolean
         required: true
-        default: 'touchGrass-KSU-OC'
+        default: true
 permissions:
   contents: write
 
@@ -53,23 +54,26 @@ jobs:
           GPU_DTS="arch/arm64/boot/dts/vendor/qcom/lito-gpu.dtsi"
           sed -i 's/qcom,gpu-freq = <540000000>;/qcom,gpu-freq = <650000000>;/g' "$GPU_DTS"
           sed -i 's/qcom,gpu-freq = <625000000>;/qcom,gpu-freq = <650000000>;/g' "$GPU_DTS"
-
-      
+          
       - name: Setup KernelSU-Next
         run: |
-          # Hapus sisa folder KernelSU lama jika ada
           rm -rf KernelSU KernelSU-Next drivers/kernelsu
 
-          # Pasang KernelSU-Next (branch legacy untuk kernel Linux 4.19 non-GKI)
-          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
-          sed -i 's/profile->version != KSU_APP_PROFILE_VER/profile->version != KSU_APP_PROFILE_VER \&\& profile->version != 3/g' KernelSU-Next/kernel/policy/allowlist.c
-          sed -i 's/return strscpy_pad(dest, src, count);/return __strscpy_pad(dest, src, count);/g' KernelSU-Next/kernel/compat/kernel_compat.h || true
+          if [ "${{ inputs.use_ksu }}" = "true" ]; then
+            echo "=== Jalur DENGAN KernelSU-Next ==="
+            curl -LSs "https://githubusercontent.com" | bash -s legacy
+            sed -i 's/profile->version != KSU_APP_PROFILE_VER/profile->version != KSU_APP_PROFILE_VER/' KernelSU-Next/kernel/core_hook.c || true
+            sed -i 's/return strscpy_pad(dest, src, count);/return __strscpy_pad(dest, src, count);/' KernelSU-Next/kernel/kernel_compat.c || true
 
-          # Aktifkan konfigurasi KernelSU & OverlayFS di defconfig
-          echo "CONFIG_KSU=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_HAVE_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_KPROBE_EVENTS=y" >> arch/arm64/configs/a52xq_defconfig
+            echo "CONFIG_KSU=y" >> arch/arm64/configs/a52xq_defconfig
+            echo "CONFIG_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
+            echo "CONFIG_HAVE_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
+            echo "CONFIG_KPROBE_EVENTS=y" >> arch/arm64/configs/a52xq_defconfig
+          else
+            echo "=== Jalur TANPA KernelSU-Next ==="
+            echo "# CONFIG_KSU is not set" >> arch/arm64/configs/a52xq_defconfig
+          fi
+
           echo "CONFIG_OVERLAY_FS=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EROFS_FS=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EROFS_FS_XATTR=y" >> arch/arm64/configs/a52xq_defconfig
@@ -77,18 +81,16 @@ jobs:
           echo "CONFIG_EROFS_FS_SECURITY=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EROFS_FS_ZIP=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_SND_SOC_TAS2562=y" >> arch/arm64/configs/a52xq_defconfig
-          grep -rl "sound card is not registered" techpack/ sound/ drivers/ 2>/dev/null | xargs -r sed -i 's/panic("sound card is not registered")/pr_err("sound card is not registered\\n")/g'
-          printf "# CONFIG_SECURITY_DEFEX is not set\n# CONFIG_PROCA is not set\n# CONFIG_FIVE is not set\n# CONFIG_UH is not set\n# CONFIG_KDP is not set\nCONFIG_PSI=y\nCONFIG_MEMCG=y\nCONFIG_CGROUP_FREEZER=y\nCONFIG_CGROUP_BPF=y\nCONFIG_BPF_SYSCALL=y\nCONFIG_BPF_JIT=y\nCONFIG_USERFAULTFD=y\nCONFIG_EROFS_FS=y\nCONFIG_EROFS_FS_ZIP=y\nCONFIG_FUSE_PASSTHROUGH=y\nCONFIG_SECTION_MISMATCH_WARN_ONLY=y\n" >> arch/arm64/configs/a52xq_defconfig
 
 
       - name: Setup cache
         uses: actions/cache/restore@v4
         with:
           path: ~/.ccache
-          key: ccache-a52xq-${{ github.run_id }}
-
+          key: ccache-a52xq-ksu-${{ inputs.use_ksu }}-${{ github.run_id }}
           restore-keys: |
-            ccache-a52xq-
+            ccache-a52xq-ksu-${{ inputs.use_ksu }}-
+
          
       
       - name: Setup Environment & Build Kernel
