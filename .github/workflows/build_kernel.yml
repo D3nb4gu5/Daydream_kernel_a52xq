@@ -29,14 +29,21 @@ jobs:
             mkdir -p a17_patches
             unzip -q a52q_kernel_v1.2_source_changes.zip -d a17_patches
             for p in 0048- 0049-; do
-
               pf=$(find a17_patches -name "${p}*.patch" | head -n 1)
               if [ -n "$pf" ]; then
                 echo "=== Trying $pf ==="
-                patch -p1 --forward --batch --no-backup-if-mismatch < "$pf"
+                sed -i 's|a52q_a17_defconfig|a52xq_defconfig|g' "$pf"
+                if patch -p1 --dry-run --forward --batch < "$pf" >/dev/null 2>&1; then
+                  patch -p1 --forward --batch --no-backup-if-mismatch < "$pf"
+                elif patch -p1 --dry-run --reverse --batch < "$pf" >/dev/null 2>&1; then
+                  echo "Sudah terpasang di source, dilewati: $pf"
+                else
+                  patch -p1 --forward --batch --no-backup-if-mismatch < "$pf" || true
+                  find . -name "*.rej" -print -exec cat {} \;
+                fi
               fi
             done
-            find . -name "*.rej" -delete
+
             rm -rf a17_patches
           fi
           GPU_DTS="arch/arm64/boot/dts/vendor/qcom/lito-gpu.dtsi"
