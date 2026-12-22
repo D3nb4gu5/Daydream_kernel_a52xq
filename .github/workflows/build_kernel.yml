@@ -75,6 +75,8 @@ jobs:
           echo "CONFIG_EROFS_FS_POSIX_ACL=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EROFS_FS_SECURITY=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EROFS_FS_ZIP=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_SND_SOC_TAS2562=y" >> arch/arm64/configs/a52xq_defconfig
+          grep -rl "sound card is not registered" techpack/ sound/ drivers/ 2>/dev/null | xargs -r sed -i 's/panic("sound card is not registered")/pr_err("sound card is not registered\\n")/g'
           printf "# CONFIG_SECURITY_DEFEX is not set\n# CONFIG_PROCA is not set\n# CONFIG_FIVE is not set\n# CONFIG_UH is not set\n# CONFIG_KDP is not set\nCONFIG_PSI=y\nCONFIG_MEMCG=y\nCONFIG_CGROUP_FREEZER=y\nCONFIG_CGROUP_BPF=y\nCONFIG_BPF_SYSCALL=y\nCONFIG_BPF_JIT=y\nCONFIG_USERFAULTFD=y\nCONFIG_EROFS_FS=y\nCONFIG_EROFS_FS_ZIP=y\nCONFIG_FUSE_PASSTHROUGH=y\nCONFIG_SECTION_MISMATCH_WARN_ONLY=y\n" >> arch/arm64/configs/a52xq_defconfig
 
 
@@ -117,7 +119,7 @@ jobs:
             STRIP=${GCC_PREFIX}strip \
             DTC_EXT=dtc \
             KCFLAGS="-Wno-error" \
-            Image.gz
+            Image
 
           if ls out/arch/arm64/boot/dts/vendor/qcom/*lito*.dtb 1> /dev/null 2>&1; then
             cat out/arch/arm64/boot/dts/vendor/qcom/*lito*.dtb > out/arch/arm64/boot/dtb.img
@@ -125,39 +127,13 @@ jobs:
 
       - name: Package with AnyKernel3
         run: |
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
-          rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/modules AnyKernel3/patch AnyKernel3/ramdisk
-
-          cp out/arch/arm64/boot/Image.gz AnyKernel3/Image.gz
-          [ -f out/arch/arm64/boot/dtb.img ] && cp out/arch/arm64/boot/dtb.img AnyKernel3/dtb
-
-          cat << 'EOF' > AnyKernel3/anykernel.sh
-          ### AnyKernel3 Ramdisk Mod Script
-          properties() { '
-          kernel.string=${{ github.event.inputs.kernel_name }} for Galaxy A52 5G (a52xq)
-          do.devicecheck=1
-          do.modules=0
-          do.systemless=1
-          do.cleanup=1
-          do.cleanuponabort=0
-          device.name1=a52xq
-          device.name2=a52xqxx
-          device.name3=a52xqnsxx
-          supported.versions=
-          supported.patchlevels=
-          '; }
-
-          block=auto;
-          is_slot_device=0;
-          ramdisk_compression=auto;
-          patch_vbmeta_flag=auto;
-
-          . tools/ak3-core.sh;
-
-          dump_boot;
-          write_boot;
-          EOF
-          cd AnyKernel3 && zip -r9 ../touchGrass-KSU-OC-a52xq-ak3.zip * -x .git README.md '*placeholder'
+          mkdir -p ak3_work
+          TEMPLATE_URL="https://""github.com""/D3nb4gu5/samsung_android_kernel_a52xq/releases/download/Kernel_A52xq/ak3-a52xq-template.zip"
+          curl -fL --retry 3 -s "$TEMPLATE_URL" -o template.zip
+          unzip -q template.zip -d ak3_work
+          rm -f template.zip ak3_work/Image ak3_work/Image.gz
+          cp out/arch/arm64/boot/Image ak3_work/Image
+          cd ak3_work && zip -r9 ../touchGrass-KSU-OC-a52xq-ak3.zip * -x '*.git*'
 
       - name: Upload Kernel to Released
         env:
