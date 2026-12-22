@@ -7,6 +7,10 @@ on:
         description: 'Nama Kernel'
         required: true
         default: 'touchGrass-KSU-OC'
+permissions:
+  contents: write
+
+
 
 jobs:
   build:
@@ -155,8 +159,11 @@ jobs:
           EOF
           cd AnyKernel3 && zip -r9 ../touchGrass-KSU-OC-a52xq-ak3.zip * -x .git README.md '*placeholder'
 
-      - name: Upload Kernel Zip Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ github.event.inputs.kernel_name }}-a52xq
-          path: touchGrass-KSU-OC-a52xq-ak3.zip
+      - name: Upload Kernel to Released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp touchGrass-KSU-OC-a52xq-ak3.zip kernel-a52xq-custom.zip
+          gh release view Kernel_A52xq >/dev/null 2>&1 || \
+          gh release create Kernel_A52xq --title "Kernel_A52xq" --notes "Latest A52xq kernel build"
+          gh release upload Kernel_A52xq kernel-a52xq-custom.zip --clobber
