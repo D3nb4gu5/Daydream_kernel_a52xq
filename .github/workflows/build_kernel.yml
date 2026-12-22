@@ -153,9 +153,10 @@ jobs:
           dump_boot;
           write_boot;
           EOF
+          cd AnyKernel3 && zip -r9 ../touchGrass-KSU-OC-a52xq-ak3.zip * -x .git README.md '*placeholder'
 
       - name: Upload Kernel Zip Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ github.event.inputs.kernel_name }}-a52xq
-          path: "*.zip"
+          path: touchGrass-KSU-OC-a52xq-ak3.zip
