@@ -101,20 +101,6 @@ jobs:
             STRIP=llvm-strip \
             DTC_EXT=dtc \
             KCFLAGS="-Wno-error" \
-            Image.gz-dtb || make -j$(nproc --all) O=out \
-            ARCH=arm64 \
-            CC=clang \
-            CLANG_TRIPLE=${GCC_PREFIX} \
-            CROSS_COMPILE=${GCC_PREFIX} \
-            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            LD=ld.lld \
-            AR=llvm-ar \
-            NM=llvm-nm \
-            OBJCOPY=llvm-objcopy \
-            OBJDUMP=llvm-objdump \
-            STRIP=llvm-strip \
-            DTC_EXT=dtc \
-            KCFLAGS="-Wno-error" \
             Image.gz
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=${GCC_PREFIX} CROSS_COMPILE=${GCC_PREFIX} LD=ld.lld DTC_EXT=dtc dtbs || true
           if ls out/arch/arm64/boot/dts/vendor/qcom/*lito*.dtb 1> /dev/null 2>&1; then
