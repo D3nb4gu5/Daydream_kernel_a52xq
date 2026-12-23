@@ -62,7 +62,8 @@ jobs:
           git -C tgk_src sparse-checkout set techpack/camera include/uapi/media
           rm -rf techpack/camera
           cp -a tgk_src/techpack/camera techpack/camera
-          cp -a tgk_src/include/uapi/media/cam_*.h include/uapi/media/
+          cp -a tgk_src/include/uapi/media/cam_*.h include/uapi/media/ 2>/dev/null || true
+
           rm -rf tgk_src
 
           
