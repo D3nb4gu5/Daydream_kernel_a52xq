@@ -63,6 +63,9 @@ jobs:
           rm -rf techpack/camera techpack/audio
           cp -a tgk_src/techpack/camera techpack/camera
           cp -a tgk_src/techpack/audio techpack/audio
+          grep -rl "sound card is not registered" techpack/audio | xargs -r sed -i 's/panic("sound card is not registered");/return 0;/g'
+          grep -rl "sound card is not registered" techpack/audio | xargs -r sed -i 's/panic("sound card is not registered\\n");/return 0;/g'
+          grep -rn "sound card is not registered" techpack/audio || echo "Sudah bersih dari panic sound card"
           cp -a tgk_src/include/uapi/media/cam_*.h include/uapi/media/ 2>/dev/null || true
           rm -rf tgk_src
 
@@ -75,6 +78,7 @@ jobs:
           if [ "${{ inputs.use_ksu }}" = "true" ]; then
             echo "=== Jalur DENGAN KernelSU-Next ==="
             curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+            sed -i 's/return strscpy_pad(dest, src, count);/return __strscpy_pad(dest, src, count);/g' KernelSU-Next/kernel/compat/kernel_compat.h || true
             sed -i 's/profile->version != KSU_APP_PROFILE_VER/profile->version != KSU_APP_PROFILE_VER/' KernelSU-Next/kernel/core_hook.c || true
             sed -i 's/return strscpy_pad(dest, src, count);/return __strscpy_pad(dest, src, count);/' KernelSU-Next/kernel/kernel_compat.c || true
 
