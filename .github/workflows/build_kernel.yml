@@ -3,7 +3,7 @@ name: Build A52xq Custom Kernel
 on:
   workflow_dispatch:
     inputs:
-      use-ksu:
+      use_ksu:
         description: "Daydream KernelSU-Next (legacy + kprobes)"
         type: boolean
         required: true
