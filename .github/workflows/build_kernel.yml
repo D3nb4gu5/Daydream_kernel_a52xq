@@ -121,7 +121,9 @@ jobs:
           mkdir -p out
           sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-Daydream"/' arch/arm64/configs/a52xq_defconfig
           grep -q '^CONFIG_LOCALVERSION=' arch/arm64/configs/a52xq_defconfig || echo 'CONFIG_LOCALVERSION="-Daydream"' >> arch/arm64/configs/a52xq_defconfig
-
+          export PROJECT_NAME=a52xq
+          export CONFIG_DRV_BUILD_IN=y
+          export CONFIG_BUILD_ARM64_DT_OVERLAY=y
           make O=out ARCH=arm64 a52xq_defconfig
 
           # Kompilasi Image.gz dengan GNU ld dari toolchain GCC 10.3.0 (Binutils 2.36.1)
