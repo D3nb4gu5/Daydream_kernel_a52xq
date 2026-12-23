@@ -72,6 +72,8 @@ jobs:
           else
             echo "=== Jalur TANPA KernelSU-Next ==="
             echo "# CONFIG_KSU is not set" >> arch/arm64/configs/a52xq_defconfig
+            echo "CONFIG_SECTION_MISMATCH_WARN_ONLY=y" >> arch/arm64/configs/a52xq_defconfig
+
           fi
 
           echo "CONFIG_OVERLAY_FS=y" >> arch/arm64/configs/a52xq_defconfig
