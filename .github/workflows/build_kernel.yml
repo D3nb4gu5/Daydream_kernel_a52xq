@@ -148,7 +148,7 @@ jobs:
           TZ: Asia/Jakarta
         run: |
           STAMP=$(date '+%Y%m%d')
-                    if [ "${{ inputs.use_ksu }}" = "true" ]; then
+          if [ "${{ inputs.use_ksu }}" = "true" ]; then
             OUT_NAME="kernel-a52xq-custom.zip"
             LABEL="KSU"
           else
@@ -159,7 +159,6 @@ jobs:
           cp touchGrass-KSU-OC-a52xq-ak3.zip "$VERSIONED_ZIP"
           cp touchGrass-KSU-OC-a52xq-ak3.zip "$OUT_NAME"
           gh release upload Kernel_A52xq "$VERSIONED_ZIP" "$OUT_NAME" --clobber
-          gh release upload Kernel_A52xq "$VERSIONED_ZIP" kernel-a52xq-custom.zip --clobber
           OLD_NOTES=$(gh release view Kernel_A52xq --json body --jq '.body')
           NEW_ENTRY="- **build${{ github.run_number }}** (${STAMP}) — $(git log -1 --pretty=%s)"
           gh release edit Kernel_A52xq --notes "${OLD_NOTES}"$'\n'"${NEW_ENTRY}"
@@ -169,4 +168,5 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/.ccache
-          key: ccache-a52xq-${{ github.run_id }}
+          key: ccache-a52xq-ksu-${{ inputs.use_ksu }}-${{ github.run_id }}
+
