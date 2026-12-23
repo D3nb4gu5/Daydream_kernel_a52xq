@@ -88,7 +88,7 @@ jobs:
             echo "CONFIG_HAVE_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
             echo "CONFIG_KPROBE_EVENTS=y" >> arch/arm64/configs/a52xq_defconfig
           fi
-          
+          echo "CONFIG_SECTION_MISMATCH_WARN_ONLY=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_OVERLAY_FS=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EROFS_FS=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EROFS_FS_XATTR=y" >> arch/arm64/configs/a52xq_defconfig
