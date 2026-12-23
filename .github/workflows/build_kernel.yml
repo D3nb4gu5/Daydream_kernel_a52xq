@@ -55,21 +55,18 @@ jobs:
       - name: Configure Kernel (One UI 9 Minimal)
         run: |
           if [ "${{ inputs.use_ksu }}" = "true" ]; then
-          echo "=== Jalur DENGAN KernelSU-Next (legacy + manual hook) ==="
-          rm -rf KernelSU KernelSU-Next drivers/kernelsu
-          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
-          sed -i 's/return strscpy_pad(dest, src, count);/return __strscpy_pad(dest, src, count);/g' KernelSU-Next/kernel/compat/kernel_compat.h || true
-          echo "CONFIG_KSU=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_KSU_KPROBES_HOOK=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_HAVE_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_KPROBE_EVENTS=y" >> arch/arm64/configs/a52xq_defconfig
+            echo "=== Jalur DENGAN KernelSU-Next (legacy + manual hook) ==="
+            rm -rf KernelSU KernelSU-Next drivers/kernelsu
+            curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+            sed -i 's/return strscpy_pad(dest, src, count);/return __strscpy_pad(dest, src, count);/g' KernelSU-Next/kernel/compat/kernel_compat.h || true
+            echo "CONFIG_KSU=y" >> arch/arm64/configs/a52xq_defconfig
+            echo "CONFIG_KSU_MANUAL_HOOK=y" >> arch/arm64/configs/a52xq_defconfig
+            echo "CONFIG_KSU_KPROBES_HOOK=n" >> arch/arm64/configs/a52xq_defconfig
           else
-          echo "=== Jalur TANPA KernelSU-Next ==="
-          rm -rf KernelSU KernelSU-Next drivers/kernelsu
-          echo "# CONFIG_KSU is not set" >> arch/arm64/configs/a52xq_defconfig
+            echo "=== Jalur TANPA KernelSU-Next ==="
+            rm -rf KernelSU KernelSU-Next drivers/kernelsu
+            echo "# CONFIG_KSU is not set" >> arch/arm64/configs/a52xq_defconfig
           fi
-
 
           # Pengaman agar sysfs audio tidak memicu panic saat boot awal One UI 9
           python3 -c '
