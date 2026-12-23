@@ -134,7 +134,7 @@ jobs:
             STRIP=${GCC_PREFIX}strip \
             DTC_EXT=dtc \
             KCFLAGS="-Wno-error" \
-            Image
+            Image dtbs
 
           if ls out/arch/arm64/boot/dts/vendor/qcom/*lito*.dtb 1> /dev/null 2>&1; then
             cat out/arch/arm64/boot/dts/vendor/qcom/*lito*.dtb > out/arch/arm64/boot/dtb.img
@@ -147,6 +147,7 @@ jobs:
           gh release download Kernel_A52xq -p "ak3-a52xq-template.zip" -O template.zip --clobber
           unzip -q template.zip -d ak3_work
           rm -f template.zip ak3_work/Image ak3_work/Image.gz
+          [ -f out/arch/arm64/boot/dtb.img ] && cp -f out/arch/arm64/boot/dtb.img ak3_work/dtb
           cp out/arch/arm64/boot/Image ak3_work/Image
           cd ak3_work
           printf '%s\n' \
