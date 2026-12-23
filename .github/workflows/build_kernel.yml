@@ -154,7 +154,14 @@ jobs:
           > banner
           
           sed -i 's/^kernel\.string=.*/kernel.string=Daydream Kernel for Galaxy A52 5G (a52xq)/' anykernel.sh
-          sed -i '/TGK/Id' anykernel.sh
+          python3 -c '
+          import pathlib, re
+          p = pathlib.Path("anykernel.sh")
+          txt = p.read_text(errors="ignore")
+          txt = re.sub(r"ui_print\s+[\"\x27][^\"\x27]*(?:touchGrassKernel|qcom999|Microsoft Store|OS Freedom|====)[^\"\x27]*[\"\x27]\s*;?", "", txt, flags=re.I | re.S)
+          p.write_text(txt)
+          '
+
 
           zip -r9 ../touchGrass-KSU-OC-a52xq-ak3.zip * -x "*.git*"
 
