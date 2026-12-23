@@ -155,7 +155,17 @@ jobs:
           unzip -q template.zip -d ak3_work
           rm -f template.zip ak3_work/Image ak3_work/Image.gz
           cp out/arch/arm64/boot/Image ak3_work/Image
-          cd ak3_work && zip -r9 ../touchGrass-KSU-OC-a52xq-ak3.zip * -x '*.git*'
+          cd ak3_work
+          printf '%s\n' \
+          ' ____    _ __   ______  ____  _____    _    __  __' \
+          '|  _ \  / \\ \ / /  _ \|  _ \| ____|  / \  |  \/  |' \
+          '| | | |/ _ \\ V /| | | | |_) |  _|   / _ \ | |\/| |' \
+          '| |_| / ___ \| | | |_| |  _ <| |___ / ___ \| |  | |' \
+          '|____/_/   \_\_| |____/|_| \_\_____/_/   \_\_|  |_|' \
+          > banner
+          sed -i 's/^kernel\.string=.*/kernel.string=Daydream Kernel for Galaxy A52 5G (a52xq)/' anykernel.sh
+          zip -r9 ../touchGrass-KSU-OC-a52xq-ak3.zip * -x "*.git*"
+
 
       - name: Upload Kernel to Released
         env:
