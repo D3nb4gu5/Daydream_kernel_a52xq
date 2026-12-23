@@ -55,6 +55,17 @@ jobs:
           sed -i 's/qcom,gpu-freq = <540000000>;/qcom,gpu-freq = <650000000>;/g' "$GPU_DTS"
           sed -i 's/qcom,gpu-freq = <625000000>;/qcom,gpu-freq = <650000000>;/g' "$GPU_DTS"
           
+      - name: Sync Camera Driver from TGK
+        run: |
+          TGK_URL="https://github.com/micr0softstore/samsung_android_kernel_a52xq.git"
+          git clone --depth=1 --filter=blob:none --sparse -b OneUI8-dev "$TGK_URL" tgk_src
+          git -C tgk_src sparse-checkout set techpack/camera include/uapi/media
+          rm -rf techpack/camera
+          cp -a tgk_src/techpack/camera techpack/camera
+          cp -a tgk_src/include/uapi/media/cam_*.h include/uapi/media/
+          rm -rf tgk_src
+
+          
       - name: Setup KernelSU-Next
         run: |
           rm -rf KernelSU KernelSU-Next drivers/kernelsu
