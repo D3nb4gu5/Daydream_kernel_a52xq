@@ -57,7 +57,7 @@ jobs:
           if [ "${{ inputs.use_ksu }}" = "true" ]; then
           echo "=== Jalur DENGAN KernelSU-Next (legacy + manual hook) ==="
           rm -rf KernelSU KernelSU-Next drivers/kernelsu
-          curl -LSs "https://githubusercontent.com" | bash -s legacy
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
           sed -i 's/return strscpy_pad(dest, src, count);/return __strscpy_pad(dest, src, count);/g' KernelSU-Next/kernel/compat/kernel_compat.h || true
           echo "CONFIG_KSU=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_KSU_KPROBES_HOOK=n" >> arch/arm64/configs/a52xq_defconfig
