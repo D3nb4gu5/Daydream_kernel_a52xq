@@ -176,6 +176,14 @@ jobs:
           '|____/_/   \_\_| |____/|_| \_\_____/_/   \_\_|  |_|' \
           > banner
           sed -i 's/^kernel\.string=.*/kernel.string=Daydream Kernel for Galaxy A52 5G (a52xq)/' anykernel.sh
+          python3 -c '
+          import pathlib
+          p = pathlib.Path("anykernel.sh")
+          lines = p.read_text(errors="ignore").splitlines(True)
+          out = [ln for ln in lines if not (ln.lstrip().startswith("ui_print") and any(ch in ln for ch in ("_", "|", "/", "\\")))]
+          p.write_text("".join(out))
+          '
+
           zip -r9 ../touchGrass-KSU-OC-a52xq-ak3.zip * -x "*.git*"
 
 
