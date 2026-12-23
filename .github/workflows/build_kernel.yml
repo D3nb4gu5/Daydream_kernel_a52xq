@@ -65,14 +65,18 @@ jobs:
 
           python3 -c '
           import pathlib, re
-          for p in pathlib.Path("techpack/audio").rglob("*.[ch]"):
-              txt = p.read_text(errors="ignore")
-              if "sound card is not registered" in txt:
-                  new = re.sub(r"panic\s*\([^;]*sound card is not registered[^;]*\)\s*;", "return 0;", txt, flags=re.S)
-                  p.write_text(new)
-                  print("Patched:", p)
+          for folder in ("sound", "drivers", "techpack"):
+              base = pathlib.Path(folder)
+              if not base.exists():
+                  continue
+              for p in base.rglob("*.[ch]"):
+                  txt = p.read_text(errors="ignore")
+                  if "sound card is not registered" in txt:
+                      new = re.sub(r"panic\s*\([^;]*sound card is not registered[^;]*\)\s*;", "return 0;", txt, flags=re.S)
+                      p.write_text(new)
+                      print("Patched:", p)
           '
-          grep -rn "sound card is not registered" techpack/audio || echo "BERSIH TOTAL"
+          grep -rn "sound card is not registered" sound/ drivers/ techpack/ || echo "BERSIH TOTAL"
 
           cp -a tgk_src/include/uapi/media/cam_*.h include/uapi/media/ 2>/dev/null || true
           rm -rf tgk_src
