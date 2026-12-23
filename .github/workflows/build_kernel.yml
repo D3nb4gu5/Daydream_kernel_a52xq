@@ -86,7 +86,11 @@ jobs:
           echo "CONFIG_EROFS_FS_ZIP=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EROFS_FS_SECURITY=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_SND_SOC_TAS2562=y" >> arch/arm64/configs/a52xq_defconfig
-
+          echo "CONFIG_PSI=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_CGROUPS=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_MEMCG=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_BPF_SYSCALL=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_CGROUP_BPF=y" >> arch/arm64/configs/a52xq_defconfig
 
 
       - name: Setup cache
