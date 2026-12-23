@@ -59,10 +59,10 @@ jobs:
         run: |
           TGK_URL="https://github.com/micr0softstore/samsung_android_kernel_a52xq.git"
           git clone --depth=1 --filter=blob:none --sparse -b OneUI8-dev "$TGK_URL" tgk_src
-          git -C tgk_src sparse-checkout set techpack/camera techpack/audio include/uapi/media
-          rm -rf techpack/camera techpack/audio
+          git -C tgk_src sparse-checkout set techpack/camera include/uapi/media
+          rm -rf techpack/camera
           cp -a tgk_src/techpack/camera techpack/camera
-          cp -a tgk_src/techpack/audio techpack/audio
+
           python3 -c '
           import pathlib, re
           for p in pathlib.Path("techpack/audio").rglob("*.[ch]"):
