@@ -175,29 +175,11 @@ jobs:
           '| |_| / ___ \| | | |_| |  _ <| |___ / ___ \| |  | |' \
           '|____/_/   \_\_| |____/|_| \_\_____/_/   \_\_|  |_|' \
           > banner
+          
           sed -i 's/^kernel\.string=.*/kernel.string=Daydream Kernel for Galaxy A52 5G (a52xq)/' anykernel.sh
-          python3 -c '
-          import pathlib
-          box_chars = set("█▓▒░▀▄▌▐═║╔╗╚╝╠╣╦╩╬─│┌┐└┘├┤┬┴┼")
-          for rel in ["anykernel.sh", "META-INF/com/google/android/update-binary"]:
-              p = pathlib.Path(rel)
-              if not p.exists():
-                  continue
-              lines = p.read_text(errors="ignore").splitlines(True)
-              out = []
-              for ln in lines:
-                  s = ln.lstrip()
-                  is_box = any(ch in ln for ch in box_chars)
-                  is_ascii_ui = s.startswith(("ui_print", "echo")) and sum(ln.count(c) for c in "_|/\\`~") >= 4
-                  if is_box or is_ascii_ui:
-                      print("Hapus:", rel, "->", ln.strip()[:60])
-                      continue
-                  out.append(ln)
-              p.write_text("".join(out))
-          '
+          sed -i '/TGK/Id' anykernel.sh
 
           zip -r9 ../touchGrass-KSU-OC-a52xq-ak3.zip * -x "*.git*"
-
 
       - name: Upload Kernel to Released
         env:
