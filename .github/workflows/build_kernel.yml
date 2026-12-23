@@ -59,12 +59,13 @@ jobs:
         run: |
           TGK_URL="https://github.com/micr0softstore/samsung_android_kernel_a52xq.git"
           git clone --depth=1 --filter=blob:none --sparse -b OneUI8-dev "$TGK_URL" tgk_src
-          git -C tgk_src sparse-checkout set techpack/camera include/uapi/media
-          rm -rf techpack/camera
+          git -C tgk_src sparse-checkout set techpack/camera techpack/audio include/uapi/media
+          rm -rf techpack/camera techpack/audio
           cp -a tgk_src/techpack/camera techpack/camera
+          cp -a tgk_src/techpack/audio techpack/audio
           cp -a tgk_src/include/uapi/media/cam_*.h include/uapi/media/ 2>/dev/null || true
-
           rm -rf tgk_src
+
 
           
       - name: Setup KernelSU-Next
@@ -82,12 +83,11 @@ jobs:
             echo "CONFIG_HAVE_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
             echo "CONFIG_KPROBE_EVENTS=y" >> arch/arm64/configs/a52xq_defconfig
           else
-            echo "=== Jalur TANPA KernelSU-Next ==="
-            echo "# CONFIG_KSU is not set" >> arch/arm64/configs/a52xq_defconfig
-            echo "CONFIG_SECTION_MISMATCH_WARN_ONLY=y" >> arch/arm64/configs/a52xq_defconfig
-
+            echo "CONFIG_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
+            echo "CONFIG_HAVE_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
+            echo "CONFIG_KPROBE_EVENTS=y" >> arch/arm64/configs/a52xq_defconfig
           fi
-
+          
           echo "CONFIG_OVERLAY_FS=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EROFS_FS=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EROFS_FS_XATTR=y" >> arch/arm64/configs/a52xq_defconfig
