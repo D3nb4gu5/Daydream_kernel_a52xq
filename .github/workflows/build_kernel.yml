@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       use_ksu:
-        description: "Daydream KernelSU-Next"
+        description: "Daydream Kernel"
         type: boolean
         required: true
         default: true
