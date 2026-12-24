@@ -76,9 +76,9 @@ jobs:
             echo "CONFIG_KPROBES=n" >> "$DEFCONFIG"
             RAW_HOST="raw.githubusercontent"
             RAW_HOST="${RAW_HOST}.com"
-            HOOK_URL="https://${RAW_HOST}/JackA1ltman/NonGKI_Kernel_Build_2nd/mainline/patches/syscall_hook_patches.sh"
-
-            curl -LSs "$HOOK_URL" | bash -s || true
+            HOOK_URL="https://${RAW_HOST}/JackA1ltman/NonGKI_Kernel_Build_2nd/mainline/Patches/syscall_hook_patches.sh"
+            curl -LSs "$HOOK_URL" | bash -s
+            grep -q "ksu_handle_sys_reboot" kernel/reboot.c && echo "Manual hook terpasang di kernel/reboot.c"
           else
             echo "=== Jalur TANPA KernelSU-Next ==="
             rm -rf KernelSU-Next drivers/kernelsu
