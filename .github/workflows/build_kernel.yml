@@ -80,6 +80,7 @@ jobs:
             curl -LSs "$HOOK_URL" | bash -s
             grep -q "ksu_handle_sys_reboot" kernel/reboot.c && echo "Manual hook terpasang di kernel/reboot.c"
           else
+          
             echo "=== Jalur TANPA KernelSU-Next ==="
             rm -rf KernelSU-Next drivers/kernelsu
             sed -i '/CONFIG_KSU/d' "$DEFCONFIG"
