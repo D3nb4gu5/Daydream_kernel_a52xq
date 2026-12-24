@@ -125,6 +125,16 @@ jobs:
           echo "CONFIG_SECURITY_SELINUX_DISABLE=n" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE=0" >> arch/arm64/configs/a52xq_defconfig
+          # Paksa SELinux Permissive di kode sumber (untuk tahap porting Android 17)
+          sed -i 's/enforcing_set(state, value);/enforcing_set(state, 0);/g' security/selinux/selinuxfs.c
+          sed -i 's/selinux_enforcing_boot = 1;/selinux_enforcing_boot = 0;/g' security/selinux/hooks.c 2>/dev/null || true
+
+          # Aktifkan pstore/ramoops agar log kernel tercatat jika terjadi early panic
+          echo "CONFIG_PSTORE=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_PSTORE_CONSOLE=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_PSTORE_PMSG=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_PSTORE_RAM=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_PANIC_TIMEOUT=5" >> arch/arm64/configs/a52xq_defconfig
 
           # 3. Dependensi Lengkap eBPF & Cgroups untuk bpfloader init
           echo "CONFIG_BPF=y" >> arch/arm64/configs/a52xq_defconfig
