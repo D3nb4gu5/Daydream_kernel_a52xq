@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       use_ksu:
-        description: "Daydream KernelSU-Next (legacy + kprobes)"
+        description: "Daydream KernelSU-Next"
         type: boolean
         required: true
         default: true
