@@ -145,24 +145,120 @@ jobs:
           echo "CONFIG_NET_CLS_BPF=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_NET_ACT_BPF=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_BPF_EVENTS=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_CGROUP_SCHED=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_FAIR_GROUP_SCHED=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_CFS_BANDWIDTH=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_CGROUP_FREEZER=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_CPUSETS=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_MEMCG_SWAP=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_BLK_CGROUP=y" >> arch/arm64/configs/a52xq_defconfig
-          # ---------------------------------------------------
-
-          sed -i '/CONFIG_KSU/d' arch/arm64/configs/a52xq_defconfig
-          sed -i '/CONFIG_KPROBES/d' arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_KSU=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_KSU_MANUAL_HOOK=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_KSU_KPROBES_HOOK=n" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_KPROBES=n" >> arch/arm64/configs/a52xq_defconfig
           
-          # 2. Terapkan Manual Hooks ke file sumber kernel (fs/ & kernel/)
-          curl -LSs "https://raw.githubusercontent.com/JackA1ltman/NonGKI_Kernel_Build_2nd/mainline/Patches/syscall_hook_patches.sh" | bash
+      - name: Configure Kernel (One UI 9 Minimal)
+        run: |
+          DEFCONFIG="arch/arm64/configs/a52xq_defconfig"
+
+          if [ "${{ inputs.use_ksu }}" = "true" ]; then
+            echo "=== Jalur DENGAN KernelSU-Next (legacy + manual hook) ==="
+            rm -rf KernelSU-Next drivers/kernelsu
+            SETUP_URL="$(printf 'https://%s/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh' 'https://githubusercontent.com')"
+            curl -LSs "$SETUP_URL" | bash -s legacy
+            if [ -f KernelSU-Next/kernel/Makefile ]; then
+              sed -i 's/return _strncpy_pad(dest, src, count);/return strncpy_pad(dest, src, count);/g' KernelSU-Next/kernel/* 2>/dev/null || true
+            fi
+
+            sed -i '/CONFIG_KSU/d' "$DEFCONFIG"
+            sed -i '/CONFIG_KPROBES/d' "$DEFCONFIG"
+            echo "CONFIG_KSU=y" >> "$DEFCONFIG"
+            echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$DEFCONFIG"
+            echo "CONFIG_KSU_KPROBES_HOOK=n" >> "$DEFCONFIG"
+            echo "CONFIG_KPROBES=n" >> "$DEFCONFIG"
+
+            HOOK_URL="$(printf 'https://%s/JackA1ltman/NonGKI_Kernel_Build_2nd/mainline/patches/syscall_hook_patches.sh' 'https://githubusercontent.com')"
+            curl -LSs "$HOOK_URL" | bash -s || true
+          else
+            echo "=== Jalur TANPA KernelSU-Next ==="
+            rm -rf KernelSU-Next drivers/kernelsu
+            sed -i '/CONFIG_KSU/d' "$DEFCONFIG"
+            echo "# CONFIG_KSU is not set" >> "$DEFCONFIG"
+          fi
+
+          # Pengaman agar sysfs audio tidak memicu panic saat boot awal One UI 9
+          python3 -c '
+          import pathlib, re
+          for folder in ("sound", "drivers", "techpack"):
+              base = pathlib.Path(folder)
+              if not base.exists():
+                  continue
+              for p in base.rglob("*.[ch]"):
+                  txt = p.read_text(errors="ignore")
+                  if "sound card is not registered" in txt:
+                      new = re.sub(r"panic\s*\([^;]*sound card is not registered[^;]*\)\s*;", "return 0;", txt, flags=re.I)
+                      p.write_text(new)
+          '
+
+          # Opsi minimal Android 17 / One UI 9
+          echo "CONFIG_SECTION_MISMATCH_WARN_ONLY=y" >> "$DEFCONFIG"
+          echo "CONFIG_OVERLAY_FS=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS_XATTR=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS_POSIX_ACL=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS_ZIP=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS_ZIP_LZMA=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS_SECURITY=y" >> "$DEFCONFIG"
+          echo "CONFIG_SND_SOC_TAS2562=y" >> "$DEFCONFIG"
+          echo "CONFIG_PSI=y" >> "$DEFCONFIG"
+          echo "CONFIG_CGROUPS=y" >> "$DEFCONFIG"
+          echo "CONFIG_MEMCG=y" >> "$DEFCONFIG"
+          echo "CONFIG_BPF_SYSCALL=y" >> "$DEFCONFIG"
+          echo "CONFIG_CGROUP_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_STAGING=y" >> "$DEFCONFIG"
+          echo "CONFIG_LZ4_DECOMPRESS=y" >> "$DEFCONFIG"
+          echo "CONFIG_CRYPTO_LZ4=y" >> "$DEFCONFIG"
+          echo "CONFIG_CRYPTO_LZ4HC=y" >> "$DEFCONFIG"
+          echo "CONFIG_EXT4_FS=y" >> "$DEFCONFIG"
+          echo "CONFIG_EXT4_FS_POSIX_ACL=y" >> "$DEFCONFIG"
+          echo "CONFIG_EXT4_FS_SECURITY=y" >> "$DEFCONFIG"
+
+          # 1. Matikan Proteksi Keamanan Samsung (DEFEX, PROCA, FIVE, UH)
+          sed -i '/CONFIG_SECURITY_DEFEX/d' "$DEFCONFIG"
+          sed -i '/CONFIG_PROCA/d' "$DEFCONFIG"
+          sed -i '/CONFIG_FIVE/d' "$DEFCONFIG"
+          sed -i '/CONFIG_UH/d' "$DEFCONFIG"
+          echo "CONFIG_SECURITY_DEFEX=n" >> "$DEFCONFIG"
+          echo "CONFIG_PROCA=n" >> "$DEFCONFIG"
+          echo "CONFIG_FIVE=n" >> "$DEFCONFIG"
+          echo "CONFIG_UH=n" >> "$DEFCONFIG"
+
+          # 2. SELinux Kompatibel Android Baru (Matikan checkreqprot + permissive)
+          sed -i '/CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE/d' "$DEFCONFIG"
+          sed -i '/CONFIG_SECURITY_SELINUX_DISABLE/d' "$DEFCONFIG"
+          echo "CONFIG_SECURITY_SELINUX=y" >> "$DEFCONFIG"
+          echo "CONFIG_SECURITY_SELINUX_BOOTPARAM=y" >> "$DEFCONFIG"
+          echo "CONFIG_SECURITY_SELINUX_DISABLE=n" >> "$DEFCONFIG"
+          echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
+          echo "CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE=0" >> "$DEFCONFIG"
+          sed -i 's/enforcing_set(state, value);/enforcing_set(state, 0);/g' security/selinux/selinuxfs.c
+          sed -i 's/selinux_enforcing_boot = 1;/selinux_enforcing_boot = 0;/g' security/selinux/hooks.c 2>/dev/null || true
+
+          # Aktifkan pstore/ramoops agar log kernel tercatat jika terjadi early panic
+          echo "CONFIG_PSTORE=y" >> "$DEFCONFIG"
+          echo "CONFIG_PSTORE_CONSOLE=y" >> "$DEFCONFIG"
+          echo "CONFIG_PSTORE_PMSG=y" >> "$DEFCONFIG"
+          echo "CONFIG_PSTORE_RAM=y" >> "$DEFCONFIG"
+          echo "CONFIG_PANIC_TIMEOUT=5" >> "$DEFCONFIG"
+
+          # 3. Dependensi eBPF, Cgroups, BinderFS, dan Memfd untuk init Android 17
+          echo "CONFIG_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_BPF_SYSCALL=y" >> "$DEFCONFIG"
+          echo "CONFIG_BPF_JIT=y" >> "$DEFCONFIG"
+          echo "CONFIG_HAVE_EBPF_JIT=y" >> "$DEFCONFIG"
+          echo "CONFIG_CGROUP_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_NET_CLS_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_NET_ACT_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_BPF_EVENTS=y" >> "$DEFCONFIG"
+          echo "CONFIG_NETFILTER_XT_MATCH_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_CGROUP_SCHED=y" >> "$DEFCONFIG"
+          echo "CONFIG_FAIR_GROUP_SCHED=y" >> "$DEFCONFIG"
+          echo "CONFIG_CFS_BANDWIDTH=y" >> "$DEFCONFIG"
+          echo "CONFIG_CGROUP_FREEZER=y" >> "$DEFCONFIG"
+          echo "CONFIG_CPUSETS=y" >> "$DEFCONFIG"
+          echo "CONFIG_MEMCG_SWAP=y" >> "$DEFCONFIG"
+          echo "CONFIG_BLK_CGROUP=y" >> "$DEFCONFIG"
+          echo "CONFIG_ANDROID_BINDERFS=y" >> "$DEFCONFIG"
+          echo "CONFIG_MEMFD_CREATE=y" >> "$DEFCONFIG"
 
       - name: Setup cache
         uses: actions/cache/restore@v4
