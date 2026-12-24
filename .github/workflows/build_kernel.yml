@@ -64,9 +64,11 @@ jobs:
             SETUP_URL="https://${RAW_HOST}/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
 
             curl -LSs "$SETUP_URL" | bash -s legacy
-            if [ -f KernelSU-Next/kernel/Makefile ]; then
-              sed -i 's/return _strncpy_pad(dest, src, count);/return strncpy_pad(dest, src, count);/g' KernelSU-Next/kernel/* 2>/dev/null || true
+            if [ -d KernelSU-Next/kernel ]; then
+              find KernelSU-Next/kernel -type f \( -name "*.c" -o -name "*.h" \) -exec \
+                sed -i 's/return strscpy_pad(dest, src, count);/return __strscpy_pad(dest, src, count);/g' {} +
             fi
+
 
             sed -i '/CONFIG_KSU/d' "$DEFCONFIG"
             sed -i '/CONFIG_KPROBES/d' "$DEFCONFIG"
