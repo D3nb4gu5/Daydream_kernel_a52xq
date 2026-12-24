@@ -106,6 +106,43 @@ jobs:
           echo "CONFIG_EXT4_FS=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EXT4_FS_POSIX_ACL=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_EXT4_FS_SECURITY=y" >> arch/arm64/configs/a52xq_defconfig
+          # --- DUKUNGAN INIT ANDROID TERBARU (ONE UI PORT) ---
+          # 1. Matikan Proteksi Keamanan Samsung (DEFEX, PROCA, FIVE, UH)
+          sed -i '/CONFIG_SECURITY_DEFEX/d' arch/arm64/configs/a52xq_defconfig
+          sed -i '/CONFIG_PROCA/d' arch/arm64/configs/a52xq_defconfig
+          sed -i '/CONFIG_FIVE/d' arch/arm64/configs/a52xq_defconfig
+          sed -i '/CONFIG_UH/d' arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_SECURITY_DEFEX=n" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_PROCA=n" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_FIVE=n" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_UH=n" >> arch/arm64/configs/a52xq_defconfig
+
+          # 2. SELinux Kompatibel Android Baru (Matikan checkreqprot)
+          sed -i '/CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE/d' arch/arm64/configs/a52xq_defconfig
+          sed -i '/CONFIG_SECURITY_SELINUX_DISABLE/d' arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_SECURITY_SELINUX=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_SECURITY_SELINUX_BOOTPARAM=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_SECURITY_SELINUX_DISABLE=n" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE=0" >> arch/arm64/configs/a52xq_defconfig
+
+          # 3. Dependensi Lengkap eBPF & Cgroups untuk bpfloader init
+          echo "CONFIG_BPF=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_BPF_SYSCALL=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_BPF_JIT=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_HAVE_EBPF_JIT=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_CGROUP_BPF=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_NET_CLS_BPF=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_NET_ACT_BPF=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_BPF_EVENTS=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_CGROUP_SCHED=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_FAIR_GROUP_SCHED=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_CFS_BANDWIDTH=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_CGROUP_FREEZER=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_CPUSETS=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_MEMCG_SWAP=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_BLK_CGROUP=y" >> arch/arm64/configs/a52xq_defconfig
+          # ---------------------------------------------------
 
           sed -i '/CONFIG_KSU/d' arch/arm64/configs/a52xq_defconfig
           sed -i '/CONFIG_KPROBES/d' arch/arm64/configs/a52xq_defconfig
