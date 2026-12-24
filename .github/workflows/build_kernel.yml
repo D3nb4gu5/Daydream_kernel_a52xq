@@ -99,7 +99,14 @@ jobs:
           echo "CONFIG_MEMCG=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_BPF_SYSCALL=y" >> arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_CGROUP_BPF=y" >> arch/arm64/configs/a52xq_defconfig
-          
+          echo "CONFIG_STAGING=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_LZ4_DECOMPRESS=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_CRYPTO_LZ4=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_CRYPTO_LZ4HC=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_EXT4_FS=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_EXT4_FS_POSIX_ACL=y" >> arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_EXT4_FS_SECURITY=y" >> arch/arm64/configs/a52xq_defconfig
+
           sed -i '/CONFIG_KSU/d' arch/arm64/configs/a52xq_defconfig
           sed -i '/CONFIG_KPROBES/d' arch/arm64/configs/a52xq_defconfig
           echo "CONFIG_KSU=y" >> arch/arm64/configs/a52xq_defconfig
