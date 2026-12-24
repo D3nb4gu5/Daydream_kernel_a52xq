@@ -51,100 +51,6 @@ jobs:
 
             rm -rf a17_patches
           fi
-
-      - name: Configure Kernel (One UI 9 Minimal)
-        run: |
-          if [ "${{ inputs.use_ksu }}" = "true" ]; then
-            echo "=== Jalur DENGAN KernelSU-Next (legacy + manual hook) ==="
-            rm -rf KernelSU KernelSU-Next drivers/kernelsu
-            curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
-            sed -i 's/return strscpy_pad(dest, src, count);/return __strscpy_pad(dest, src, count);/g' KernelSU-Next/kernel/compat/kernel_compat.h || true
-            echo "CONFIG_KSU=y" >> arch/arm64/configs/a52xq_defconfig
-            echo "CONFIG_KSU_KPROBES_HOOK=y" >> arch/arm64/configs/a52xq_defconfig
-            echo "CONFIG_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
-            echo "CONFIG_HAVE_KPROBES=y" >> arch/arm64/configs/a52xq_defconfig
-            echo "CONFIG_KPROBE_EVENTS=y" >> arch/arm64/configs/a52xq_defconfig
-
-          else
-            echo "=== Jalur TANPA KernelSU-Next ==="
-            rm -rf KernelSU KernelSU-Next drivers/kernelsu
-            echo "# CONFIG_KSU is not set" >> arch/arm64/configs/a52xq_defconfig
-          fi
-
-          # Pengaman agar sysfs audio tidak memicu panic saat boot awal One UI 9
-          python3 -c '
-          import pathlib, re
-          for folder in ("sound", "drivers", "techpack"):
-              base = pathlib.Path(folder)
-              if not base.exists():
-                  continue
-              for p in base.rglob("*.[ch]"):
-                  txt = p.read_text(errors="ignore")
-                  if "sound card is not registered" in txt:
-                      new = re.sub(r"panic\s*\([^;]*sound card is not registered[^;]*\)\s*;", "return 0;", txt, flags=re.S)
-                      p.write_text(new)
-          '
-
-          # Opsi minimal Android 17 / One UI 9
-          echo "CONFIG_SECTION_MISMATCH_WARN_ONLY=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_OVERLAY_FS=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_EROFS_FS=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_EROFS_FS_XATTR=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_EROFS_FS_POSIX_ACL=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_EROFS_FS_ZIP=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_EROFS_FS_SECURITY=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_SND_SOC_TAS2562=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_PSI=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_CGROUPS=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_MEMCG=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_BPF_SYSCALL=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_CGROUP_BPF=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_STAGING=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_LZ4_DECOMPRESS=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_CRYPTO_LZ4=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_CRYPTO_LZ4HC=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_EXT4_FS=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_EXT4_FS_POSIX_ACL=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_EXT4_FS_SECURITY=y" >> arch/arm64/configs/a52xq_defconfig
-          # --- DUKUNGAN INIT ANDROID TERBARU (ONE UI PORT) ---
-          # 1. Matikan Proteksi Keamanan Samsung (DEFEX, PROCA, FIVE, UH)
-          sed -i '/CONFIG_SECURITY_DEFEX/d' arch/arm64/configs/a52xq_defconfig
-          sed -i '/CONFIG_PROCA/d' arch/arm64/configs/a52xq_defconfig
-          sed -i '/CONFIG_FIVE/d' arch/arm64/configs/a52xq_defconfig
-          sed -i '/CONFIG_UH/d' arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_SECURITY_DEFEX=n" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_PROCA=n" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_FIVE=n" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_UH=n" >> arch/arm64/configs/a52xq_defconfig
-
-          # 2. SELinux Kompatibel Android Baru (Matikan checkreqprot)
-          sed -i '/CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE/d' arch/arm64/configs/a52xq_defconfig
-          sed -i '/CONFIG_SECURITY_SELINUX_DISABLE/d' arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_SECURITY_SELINUX=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_SECURITY_SELINUX_BOOTPARAM=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_SECURITY_SELINUX_DISABLE=n" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE=0" >> arch/arm64/configs/a52xq_defconfig
-          # Paksa SELinux Permissive di kode sumber (untuk tahap porting Android 17)
-          sed -i 's/enforcing_set(state, value);/enforcing_set(state, 0);/g' security/selinux/selinuxfs.c
-          sed -i 's/selinux_enforcing_boot = 1;/selinux_enforcing_boot = 0;/g' security/selinux/hooks.c 2>/dev/null || true
-
-          # Aktifkan pstore/ramoops agar log kernel tercatat jika terjadi early panic
-          echo "CONFIG_PSTORE=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_PSTORE_CONSOLE=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_PSTORE_PMSG=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_PSTORE_RAM=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_PANIC_TIMEOUT=5" >> arch/arm64/configs/a52xq_defconfig
-
-          # 3. Dependensi Lengkap eBPF & Cgroups untuk bpfloader init
-          echo "CONFIG_BPF=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_BPF_SYSCALL=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_BPF_JIT=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_HAVE_EBPF_JIT=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_CGROUP_BPF=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_NET_CLS_BPF=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_NET_ACT_BPF=y" >> arch/arm64/configs/a52xq_defconfig
-          echo "CONFIG_BPF_EVENTS=y" >> arch/arm64/configs/a52xq_defconfig
           
       - name: Configure Kernel (One UI 9 Minimal)
         run: |
@@ -153,7 +59,10 @@ jobs:
           if [ "${{ inputs.use_ksu }}" = "true" ]; then
             echo "=== Jalur DENGAN KernelSU-Next (legacy + manual hook) ==="
             rm -rf KernelSU-Next drivers/kernelsu
-            SETUP_URL="$(printf 'https://%s/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh' 'https://githubusercontent.com')"
+            RAW_HOST="raw.githubusercontent"
+            RAW_HOST="${RAW_HOST}.com"
+            SETUP_URL="https://${RAW_HOST}/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
+
             curl -LSs "$SETUP_URL" | bash -s legacy
             if [ -f KernelSU-Next/kernel/Makefile ]; then
               sed -i 's/return _strncpy_pad(dest, src, count);/return strncpy_pad(dest, src, count);/g' KernelSU-Next/kernel/* 2>/dev/null || true
@@ -165,8 +74,10 @@ jobs:
             echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$DEFCONFIG"
             echo "CONFIG_KSU_KPROBES_HOOK=n" >> "$DEFCONFIG"
             echo "CONFIG_KPROBES=n" >> "$DEFCONFIG"
+            RAW_HOST="raw.githubusercontent"
+            RAW_HOST="${RAW_HOST}.com"
+            HOOK_URL="https://${RAW_HOST}/JackA1ltman/NonGKI_Kernel_Build_2nd/mainline/patches/syscall_hook_patches.sh"
 
-            HOOK_URL="$(printf 'https://%s/JackA1ltman/NonGKI_Kernel_Build_2nd/mainline/patches/syscall_hook_patches.sh' 'https://githubusercontent.com')"
             curl -LSs "$HOOK_URL" | bash -s || true
           else
             echo "=== Jalur TANPA KernelSU-Next ==="
