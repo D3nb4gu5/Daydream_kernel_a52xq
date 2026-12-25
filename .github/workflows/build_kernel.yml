@@ -127,10 +127,10 @@ jobs:
           echo "CONFIG_EXT4_FS_SECURITY=y" >> "$DEFCONFIG"
 
           # 1. Matikan Proteksi Keamanan Samsung (DEFEX, PROCA, FIVE, UH)
-          sed -i '/CONFIG_SECURITY_DEFEX/d' "$DEFCONFIG"
-          sed -i '/CONFIG_PROCA/d' "$DEFCONFIG"
-          sed -i '/CONFIG_FIVE/d' "$DEFCONFIG"
-          sed -i '/CONFIG_UH/d' "$DEFCONFIG"
+          sed -i '/^CONFIG_SECURITY_DEFEX=/d' "$DEFCONFIG"
+          sed -i '/CONFIG_PROCA=/d' "$DEFCONFIG"
+          sed -i '/CONFIG_FIVE/=d' "$DEFCONFIG"
+          sed -i '/CONFIG_UH/=d' "$DEFCONFIG"
           echo "CONFIG_SECURITY_DEFEX=n" >> "$DEFCONFIG"
           echo "CONFIG_PROCA=n" >> "$DEFCONFIG"
           echo "CONFIG_FIVE=n" >> "$DEFCONFIG"
