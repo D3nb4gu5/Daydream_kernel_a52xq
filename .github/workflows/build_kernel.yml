@@ -78,8 +78,10 @@ jobs:
             echo "CONFIG_KPROBES=n" >> "$DEFCONFIG"
             RAW_HOST="raw.githubusercontent"
             RAW_HOST="${RAW_HOST}.com"
-            HOOK_URL="https://${RAW_HOST}/JackA1ltman/NonGKI_Kernel_Build_2nd/mainline/Patches/syscall_hook_patches.sh"
-            curl -LSs "$HOOK_URL" | bash -s
+            HOOK_URL="https://${RAW_HOST}/JackA1ltman/NonGKI_Kernel_Build_2nd/main/Patches/syscall_hook_patches.sh"
+            curl -fsSL "$HOOK_URL" -o /tmp/hook.sh
+            bash /tmp/hook.sh
+
             grep -q "ksu_handle_sys_reboot" kernel/reboot.c && echo "Manual hook terpasang di kernel/reboot.c"
           else
           
