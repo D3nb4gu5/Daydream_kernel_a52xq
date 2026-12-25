@@ -63,7 +63,7 @@ jobs:
             RAW_HOST="${RAW_HOST}.com"
             SETUP_URL="https://${RAW_HOST}/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
 
-            curl -LSs "$SETUP_URL" | bash -s v3.4.2
+            curl -LSs "$SETUP_URL" | bash -s v3.2.0
             if [ -d KernelSU-Next/kernel ]; then
               find KernelSU-Next/kernel -type f \( -name "*.c" -o -name "*.h" \) -exec \
                 sed -i 's/return strscpy_pad(dest, src, count);/return __strscpy_pad(dest, src, count);/g' {} +
