@@ -127,27 +127,22 @@ jobs:
           echo "CONFIG_EXT4_FS_SECURITY=y" >> "$DEFCONFIG"
 
           # 1. Matikan Proteksi Keamanan Samsung (DEFEX, PROCA, FIVE, UH)
-          sed -i '/^CONFIG_SECURITY_DEFEX=/d' "$DEFCONFIG"
-          sed -i '/CONFIG_PROCA=/d' "$DEFCONFIG"
-          sed -i '/CONFIG_FIVE/=d' "$DEFCONFIG"
-          sed -i '/CONFIG_UH/=d' "$DEFCONFIG"
+          grep -vE '^(CONFIG_SECURITY_DEFEX|CONFIG_PROCA|CONFIG_FIVE|CONFIG_UH)=' "$DEFCONFIG" > "${DEFCONFIG}.tmp" && mv "${DEFCONFIG}.tmp" "$DEFCONFIG"
           echo "CONFIG_SECURITY_DEFEX=n" >> "$DEFCONFIG"
           echo "CONFIG_PROCA=n" >> "$DEFCONFIG"
           echo "CONFIG_FIVE=n" >> "$DEFCONFIG"
           echo "CONFIG_UH=n" >> "$DEFCONFIG"
 
           # 2. SELinux Kompatibel Android Baru (Matikan checkreqprot + permissive)
-          sed -i '/CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE/d' "$DEFCONFIG"
-          sed -i '/CONFIG_SECURITY_SELINUX_DISABLE/d' "$DEFCONFIG"
+          grep -vE '^(CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE|CONFIG_SECURITY_SELINUX_DISABLE|CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE)=' "$DEFCONFIG" > "${DEFCONFIG}.tmp" && mv "${DEFCONFIG}.tmp" "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX=y" >> "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX_BOOTPARAM=y" >> "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX_DISABLE=n" >> "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE=0" >> "$DEFCONFIG"
-          sed -i '/CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE/d' "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
-          sed -i 's/enforcing_set(state, value)/enforcing_set(state, 0)/g' security/selinux/selinuxfs.c
-          sed -i 's/selinux_enforcing_boot = 1/selinux_enforcing_boot = 0/g' security/selinux/hooks.c 2>/dev/null || true
+          sed -i 's|enforcing_set(state, value)|enforcing_set(state, 0)|g' security/selinux/selinuxfs.c
+          sed -i 's|selinux_enforcing_boot = 1|selinux_enforcing_boot = 0|g' security/selinux/hooks.c 2>/dev/null || true
 
           # Aktifkan pstore/ramoops agar log kernel tercatat jika terjadi early panic
           echo "CONFIG_PSTORE=y" >> "$DEFCONFIG"
