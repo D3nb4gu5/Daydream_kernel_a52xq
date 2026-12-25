@@ -148,7 +148,6 @@ jobs:
           echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
           sed -i -E 's/enforcing_set\(([^,]+),[^)]+\);/enforcing_set(\1, 0);/g' security/selinux/selinuxfs.c
           sed -i -E 's/selinux_enforcing_boot[[:space:]]*=[[:space:]]*1/selinux_enforcing_boot = 0/g' security/selinux/hooks.c 2>/dev/null || true
-          sed -i 's/selinux_enforcing_boot = 1;/selinux_enforcing_boot = 0;/g' security/selinux/hooks.c 2>/dev/null || true
 
           # Aktifkan pstore/ramoops agar log kernel tercatat jika terjadi early panic
           echo "CONFIG_PSTORE=y" >> "$DEFCONFIG"
