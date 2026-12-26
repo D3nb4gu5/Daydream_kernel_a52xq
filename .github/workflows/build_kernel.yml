@@ -247,7 +247,7 @@ jobs:
             OUT_NAME="kernel-a52xq-noksu.zip"
             LABEL="NoKSU"
           fi
-          VERSIONED_ZIP="kernel-a52xq-${LABEL}-build${{ github.run_number }}-${STAMP}.zip"
+          VERSIONED_ZIP="kernel-daydream-${LABEL}-build${{ github.run_number }}-${STAMP}.zip"
           cp touchGrass-KSU-OC-a52xq-ak3.zip "$VERSIONED_ZIP"
           cp touchGrass-KSU-OC-a52xq-ak3.zip "$OUT_NAME"
           gh release upload Kernel_A52xq "$VERSIONED_ZIP" "$OUT_NAME" --clobber
