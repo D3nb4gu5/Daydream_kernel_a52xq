@@ -244,7 +244,7 @@ jobs:
             OUT_NAME="kernel-a52xq-custom.zip"
             LABEL="KSU"
           else
-            OUT_NAME="kernel-a52xq-noksu.zip"
+            OUT_NAME="kernel-daydream-noksu.zip"
             LABEL="NoKSU"
           fi
           VERSIONED_ZIP="kernel-daydream-${LABEL}-build${{ github.run_number }}-${STAMP}.zip"
