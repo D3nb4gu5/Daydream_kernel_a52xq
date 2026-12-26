@@ -1,4 +1,4 @@
-name: Build Daydream A52xq Kernel
+name: Build Daydream a52xq Kernel
 
 on:
   workflow_dispatch:
