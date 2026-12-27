@@ -317,28 +317,17 @@ jobs:
           TZ: Asia/Jakarta
         run: |
           STAMP=$(date '+%Y%m%d')
-          if [ "${{ inputs.use_ksu }}" = "true" ]; then
-            if [ "${{ inputs.use_susfs }}" = "true" ]; then
-              VERSI="KSU-SUSFS-1.0"
-            else
-              VERSI="KSU-1.0"
-            fi
-          else
-            VERSI="NoKSU-1.0"
-          fi
-          SELINUX="${{ inputs.selinux_mode }}"
-          VERSIONED_ZIP="Daydream-kernel-${VERSI}-${SELINUX}-${STAMP}.zip"
+          SAFE_VARIAN="$(echo "${{ inputs.varian }}" | tr '+' '-')"
+          VERSIONED_ZIP="Daydream-kernel-${SAFE_VARIAN}-build${{ github.run_number }}-${STAMP}.zip"
           cp touchGrass-KSU-OC-a52xq-ak3.zip "$VERSIONED_ZIP"
-          gh release upload Kernel_A52xq "$VERSIONED_ZIP" --clobber
+          gh release upload Kernel_A52xq "$VERSIONED_ZIP"
           OLD_NOTES=$(gh release view Kernel_A52xq --json body --jq '.body')
           NEW_ENTRY="- **${VERSIONED_ZIP}** (build${{ github.run_number }}, ${STAMP}) — $(git log -1 --pretty=%s)"
           gh release edit Kernel_A52xq --notes "${OLD_NOTES}"$'\n'"${NEW_ENTRY}"
-
 
       - name: Save ccache
         if: always()
         uses: actions/cache/save@v4
         with:
           path: ~/.ccache
-          key: ccache-a52xq-ksu-${{ inputs.use_ksu }}-${{ github.run_id }}
-
+          key: ccache-a52xq-ksu-${{ inputs.varian }}-${{ github.run_id }}
