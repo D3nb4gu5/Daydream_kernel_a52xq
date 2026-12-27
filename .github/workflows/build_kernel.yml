@@ -98,10 +98,11 @@ jobs:
            RAW_HOST="raw.githubusercontent"
            RAW_HOST="${RAW_HOST}.com"
            HOOK_URL="https://${RAW_HOST}/JackA1ltman/NonGKI_Kernel_Build_2nd/main/Patches/syscall_hook_patches.sh"
-           curl -fsSL "$HOOK_URL" -o /tmp/hook.sh
-           bash /tmp/hook.sh
-
+           curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors "$HOOK_URL" -o /tmp/ksu_hook.sh
+           head -n 1 /tmp/ksu_hook.sh | grep -q "^#!" || { echo "Gagal mengunduh hook.sh (bukan skrip shell)"; exit 1; }
+           bash /tmp/ksu_hook.sh
            grep -q "ksu_handle_sys_reboot" kernel/reboot.c && echo "Manual hook terpasang di kernel/reboot.c"
+          
           if [ "$USE_SUSFS" = "true" ]; then
            rm -rf /tmp/susfs4ksu
           
