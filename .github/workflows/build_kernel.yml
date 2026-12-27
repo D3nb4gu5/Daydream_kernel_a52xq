@@ -270,9 +270,6 @@ jobs:
           SAFE_VARIAN="$(echo "${{ inputs.varian }}" | tr '+' '-')"
           KERNEL_LOCALVER="-Daydream-${SAFE_VARIAN}"
 
-          if [ "${{ inputs.use_ksu }}" = "true" ]; then
-            if [ "${{ inputs.use_susfs }}" = "true" ]; then
-
           touch .scmversion
           sed -i '/^CONFIG_LOCALVERSION=/d' arch/arm64/configs/a52xq_defconfig
           sed -i '/^CONFIG_LOCALVERSION_AUTO=/d' arch/arm64/configs/a52xq_defconfig
