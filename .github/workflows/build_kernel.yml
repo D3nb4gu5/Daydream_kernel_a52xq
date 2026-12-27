@@ -56,6 +56,13 @@ jobs:
 
             rm -rf a17_patches
           fi
+
+      - name: Cache susfs4ksu
+        uses: actions/cache@v4
+        with:
+          path: /tmp/susfs4ksu
+          key: susfs4ksu-419-v1
+
           
       - name: Configure Kernel (One UI 9 Minimal)
         run: |
@@ -103,12 +110,10 @@ jobs:
            bash /tmp/ksu_hook.sh
            grep -q "ksu_handle_sys_reboot" kernel/reboot.c && echo "Manual hook terpasang di kernel/reboot.c"
           
-          if [ "$USE_SUSFS" = "true" ]; then
-           rm -rf /tmp/susfs4ksu
-          
+          if [ "$USE_SUSFS" = "true" ]; then        
            SUSFS_HOST="gitlab"
            SUSFS_HOST="${SUSFS_HOST}.com"
-           git clone --depth=1 --branch kernel-4.19 "https://${SUSFS_HOST}/simonpunk/susfs4ksu.git" /tmp/susfs4ksu
+          [ -d /tmp/susfs4ksu/.git ] || git clone --depth=1 --branch kernel-4.19 "https://${SUSFS_HOST}/simonpunk/susfs4ksu.git" /tmp/susfs4ksu
           
            cp -rf /tmp/susfs4ksu/kernel_patches/fs/* fs/
            cp -rf /tmp/susfs4ksu/kernel_patches/include/linux/* include/linux/
