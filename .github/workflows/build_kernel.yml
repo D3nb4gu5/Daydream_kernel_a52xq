@@ -117,6 +117,7 @@ jobs:
           find fs include -name "*.rej" | sort || true
           
           python3 -c 'import pathlib; s = pathlib.Path("include/linux/sched.h"); t = s.read_text(errors="ignore") if s.exists() else ""; ("susfs_task_state" not in t and "\trandomized_struct_fields_end" in t) and s.write_text(t.replace("\trandomized_struct_fields_end", "#ifdef CONFIG_KSU_SUSFS\n\tu64 susfs_task_state;\n\tu64 susfs_last_fake_mnt_id;\n#endif\n\trandomized_struct_fields_end", 1)); r = pathlib.Path("fs/readdir.c"); rt = r.read_text(errors="ignore") if r.exists() else ""; n = "buf->result = verify_dirent_name(name, namlen);"; ("susfs_sus_ino_for_filldir64" not in rt and n in rt) and r.write_text(rt.replace(n, "#ifdef CONFIG_KSU_SUSFS_SUS_PATH\n\tif (likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)\n\t\t&& susfs_sus_ino_for_filldir64(ino)) {\n\t\treturn 0;\n\t}\n#endif\n\t" + n))'
+          python3 -c 'import pathlib; p = pathlib.Path("fs/proc/task_mmu.c"); t = p.read_text(errors="ignore") if p.exists() else ""; ("susfs_def.h" not in t and p.exists()) and p.write_text("#include <linux/susfs_def.h>\n" + t)'
 
           find fs include -name "*.rej" -exec echo "=== SISA REJ: {} ===" \; -exec head -n 25 {} \;
           find fs include -name "*.rej" -delete
