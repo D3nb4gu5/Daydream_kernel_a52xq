@@ -15,13 +15,6 @@ on:
           - NoKSU+Permissive
           - NoKSU+Enforcing
 
-      use_susfs:
-        description: "Aktifkan SUSFS (hanya jika use_ksu dicentang)"
-        type: boolean
-        required: true
-        default: true
-
-
 permissions:
   contents: write
 
@@ -67,17 +60,29 @@ jobs:
       - name: Configure Kernel (One UI 9 Minimal)
         run: |
           DEFCONFIG="arch/arm64/configs/a52xq_defconfig"
+          case "${{ inputs.varian }}" in
+            KSU+*) USE_KSU=true ;;
+            *) USE_KSU=false ;;
+          esac
+          case "${{ inputs.varian }}" in
+            *+SUSFS) USE_SUSFS=true ;;
+            *) USE_SUSFS=false ;;
+          esac
+          case "${{ inputs.varian }}" in
+            *+Enforcing*) SELINUX_MODE="Enforcing" ;;
+            *) SELINUX_MODE="Permissive" ;;
+          esac
 
-          if [ "${{ inputs.use_ksu }}" = "true" ]; then
+          if [ "$USE_KSU" = "true" ]; then
           echo "=== Jalur DENGAN KernelSU-Next (legacy + manual hook) ==="
           rm -rf KernelSU-Next drivers/kernelsu
           RAW_HOST="raw.githubusercontent"
           RAW_HOST="${RAW_HOST}.com"
           SETUP_URL="https://${RAW_HOST}/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
 
-          curl -LSs "$SETUP_URL" | bash -s legacy
-          COMMIT_KSU=$(git -C KernelSU-Next rev-list -n 1 --before="2026-06-01" HEAD)
-          git -C KernelSU-Next checkout "$COMMIT_KSU"
+          curl -fsSL --retry 3 "$SETUP_URL" -o /tmp/ksu_setup.sh
+          head -n 1 /tmp/ksu_setup.sh | grep -q "^#!" || { echo "Gagal mengunduh setup.sh (bukan skrip shell)"; exit 1; }
+          bash /tmp/ksu_setup.sh legacy
 
           if [ -d KernelSU-Next/kernel ]; then
            find KernelSU-Next/kernel -type f \( -name "*.c" -o -name "*.h" \) -exec \
@@ -97,7 +102,7 @@ jobs:
            bash /tmp/hook.sh
 
            grep -q "ksu_handle_sys_reboot" kernel/reboot.c && echo "Manual hook terpasang di kernel/reboot.c"
-           if [ "${{ inputs.use_susfs }}" = "true" ]; then
+          if [ "$USE_SUSFS" = "true" ]; then
            rm -rf /tmp/susfs4ksu
           
            SUSFS_HOST="gitlab"
@@ -203,7 +208,8 @@ jobs:
           echo "CONFIG_SECURITY_SELINUX_BOOTPARAM=y" >> "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX_DISABLE=n" >> "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE=0" >> "$DEFCONFIG"
-          if [ "${{ inputs.selinux_mode }}" = "Permissive" ]; then
+          
+          if [ "$SELINUX_MODE" = "Permissive" ]; then
             echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
             echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
             sed -i 's|enforcing_set(state, value)|enforcing_set(state, 0)|g' security/selinux/selinuxfs.c
@@ -245,11 +251,10 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.ccache
-          key: ccache-a52xq-ksu-${{ inputs.use_ksu }}-${{ github.run_id }}
+          key: ccache-a52xq-ksu-${{ inputs.varian }}-${{ github.run_id }}
           restore-keys: |
-            ccache-a52xq-ksu-${{ inputs.use_ksu }}-
-         
-      
+            ccache-a52xq-ksu-${{ inputs.varian }}-
+               
       - name: Setup Environment & Build Kernel
         run: |
           export ARCH=arm64
@@ -262,18 +267,12 @@ jobs:
           GCC_PREFIX=$(basename $(ls $GCC_PATH/*-as | head -n 1) | sed 's/as$//')
           echo "Detected GCC Prefix: $GCC_PREFIX"
           mkdir -p out
-          SELINUX_LABEL="${{ inputs.selinux_mode }}"
+          SAFE_VARIAN="$(echo "${{ inputs.varian }}" | tr '+' '-')"
+          KERNEL_LOCALVER="-Daydream-${SAFE_VARIAN}"
 
           if [ "${{ inputs.use_ksu }}" = "true" ]; then
             if [ "${{ inputs.use_susfs }}" = "true" ]; then
-              KERNEL_LOCALVER="-Daydream+KSU-SUSFS-1.0-${SELINUX_LABEL}"
-            else
-              KERNEL_LOCALVER="-Daydream+KSU-1.0-${SELINUX_LABEL}"
-            fi
-          else
-            KERNEL_LOCALVER="-Daydream-${SELINUX_LABEL}"
-          fi
-          
+
           touch .scmversion
           sed -i '/^CONFIG_LOCALVERSION=/d' arch/arm64/configs/a52xq_defconfig
           sed -i '/^CONFIG_LOCALVERSION_AUTO=/d' arch/arm64/configs/a52xq_defconfig
