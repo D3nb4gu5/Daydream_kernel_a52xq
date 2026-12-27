@@ -8,10 +8,14 @@ on:
         type: boolean
         required: true
         default: true
-permissions:
-  contents: write
-
-
+      selinux_mode:
+        description: "SELinux mode"
+        type: choice
+        required: true
+        default: "Permissive"
+        options:
+          - Permissive
+          - Enforcing
 
 jobs:
   build:
