@@ -69,15 +69,15 @@ jobs:
           DEFCONFIG="arch/arm64/configs/a52xq_defconfig"
 
           if [ "${{ inputs.use_ksu }}" = "true" ]; then
-            echo "=== Jalur DENGAN KernelSU-Next (legacy + manual hook) ==="
-            rm -rf KernelSU-Next drivers/kernelsu
-            RAW_HOST="raw.githubusercontent"
-            RAW_HOST="${RAW_HOST}.com"
-            SETUP_URL="https://${RAW_HOST}/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
+          echo "=== Jalur DENGAN KernelSU-Next (legacy + manual hook) ==="
+          rm -rf KernelSU-Next drivers/kernelsu
+          RAW_HOST="raw.githubusercontent"
+          RAW_HOST="${RAW_HOST}.com"
+          SETUP_URL="https://${RAW_HOST}/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
 
-           curl -LSs "$SETUP_URL" | bash -s legacy
-           COMMIT_KSU=$(git -C KernelSU-Next rev-list -n 1 --before="2026-06-01" HEAD)
-           git -C KernelSU-Next checkout "$COMMIT_KSU"
+          curl -LSs "$SETUP_URL" | bash -s legacy
+          COMMIT_KSU=$(git -C KernelSU-Next rev-list -n 1 --before="2026-06-01" HEAD)
+          git -C KernelSU-Next checkout "$COMMIT_KSU"
 
           if [ -d KernelSU-Next/kernel ]; then
            find KernelSU-Next/kernel -type f \( -name "*.c" -o -name "*.h" \) -exec \
@@ -97,6 +97,7 @@ jobs:
            bash /tmp/hook.sh
 
            grep -q "ksu_handle_sys_reboot" kernel/reboot.c && echo "Manual hook terpasang di kernel/reboot.c"
+           if [ "${{ inputs.use_susfs }}" = "true" ]; then
            rm -rf /tmp/susfs4ksu
           
            SUSFS_HOST="gitlab"
@@ -137,11 +138,13 @@ jobs:
           echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> "$DEFCONFIG"
           echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> "$DEFCONFIG"
           echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> "$DEFCONFIG"
+          fi
           else
-            echo "=== Jalur TANPA KernelSU-Next ==="
-            rm -rf KernelSU-Next drivers/kernelsu
-            sed -i '/CONFIG_KSU/d' "$DEFCONFIG"
-            echo "# CONFIG_KSU is not set" >> "$DEFCONFIG"
+          
+          echo "=== Jalur TANPA KernelSU-Next ==="
+          rm -rf KernelSU-Next drivers/kernelsu
+          sed -i '/CONFIG_KSU/d' "$DEFCONFIG"
+          echo "# CONFIG_KSU is not set" >> "$DEFCONFIG"
           fi
 
           # Pengaman agar sysfs audio tidak memicu panic saat boot awal One UI 9
