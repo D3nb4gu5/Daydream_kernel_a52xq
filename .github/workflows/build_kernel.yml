@@ -1,5 +1,4 @@
 name: Build Daydream a52xq Kernel
-
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +15,9 @@ on:
         options:
           - Permissive
           - Enforcing
+
+permissions:
+  contents: write
 
 jobs:
   build:
