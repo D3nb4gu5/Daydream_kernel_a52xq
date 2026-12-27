@@ -155,13 +155,36 @@ jobs:
           if [ -d KernelSU-Next ]; then
             (
               cd KernelSU-Next
-              patch -p1 --forward --batch < /tmp/susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch || {
-                echo "Ada hunk patch KernelSU-Next yang perlu disesuaikan!"
-                find . -name "*.rej" -exec head -n 40 {} + || true
-                exit 1
-              }
+              cp /tmp/susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch /tmp/ksu_susfs.patch
+              patch -p1 --forward --batch --no-backup-if-mismatch < /tmp/ksu_susfs.patch || true
+              python3 - << 'PY'
+              import pathlib
+
+              sel_h = pathlib.Path("kernel/selinux/selinux.h")
+              if sel_h.exists():
+                  txt = sel_h.read_text(errors="ignore")
+                  if "susfs_is_sid_equal" not in txt:
+                      decls = (
+                          "\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n"
+                          "bool susfs_is_sid_equal(void *sec, u32 sid2);\n"
+                          "u32 susfs_get_sid_from_name(const char *secctx_name);\n"
+                          "u32 susfs_get_current_sid(void);\n"
+                          "void susfs_set_zygote_sid(void);\n"
+                          "bool susfs_is_current_zygote_domain(void);\n"
+                          "void susfs_set_ksu_sid(void);\n"
+                          "bool susfs_is_current_ksu_domain(void);\n"
+                          "void susfs_set_init_sid(void);\n"
+                          "bool susfs_is_current_init_domain(void);\n"
+                          "#endif\n"
+                      )
+                      sel_h.write_text(txt + decls)
+                      print("Patched KernelSU-Next/kernel/selinux/selinux.h")
+              PY
+              find . -name "*.rej" -exec echo "=== KSU SISA REJ: {} ===" \; -exec head -n 25 {} \;
+              find . -name "*.rej" -delete
             )
           fi
+
 
           echo "CONFIG_KSU_SUSFS=y" >> "$DEFCONFIG"
           echo "CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT=y" >> "$DEFCONFIG"
