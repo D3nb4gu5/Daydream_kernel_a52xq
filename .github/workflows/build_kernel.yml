@@ -259,11 +259,15 @@ jobs:
           SELINUX_LABEL="${{ inputs.selinux_mode }}"
 
           if [ "${{ inputs.use_ksu }}" = "true" ]; then
-            KERNEL_LOCALVER="-Daydream+KSU-1.0-${SELINUX_LABEL}"
+            if [ "${{ inputs.use_susfs }}" = "true" ]; then
+              KERNEL_LOCALVER="-Daydream+KSU-SUSFS-1.0-${SELINUX_LABEL}"
+            else
+              KERNEL_LOCALVER="-Daydream+KSU-1.0-${SELINUX_LABEL}"
+            fi
           else
             KERNEL_LOCALVER="-Daydream-${SELINUX_LABEL}"
           fi
-
+          
           touch .scmversion
           sed -i '/^CONFIG_LOCALVERSION=/d' arch/arm64/configs/a52xq_defconfig
           sed -i '/^CONFIG_LOCALVERSION_AUTO=/d' arch/arm64/configs/a52xq_defconfig
@@ -312,7 +316,11 @@ jobs:
         run: |
           STAMP=$(date '+%Y%m%d')
           if [ "${{ inputs.use_ksu }}" = "true" ]; then
-            VERSI="KSU-1.0"
+            if [ "${{ inputs.use_susfs }}" = "true" ]; then
+              VERSI="KSU-SUSFS-1.0"
+            else
+              VERSI="KSU-1.0"
+            fi
           else
             VERSI="NoKSU-1.0"
           fi
