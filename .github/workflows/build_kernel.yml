@@ -113,12 +113,13 @@ jobs:
            cp -rf /tmp/susfs4ksu/kernel_patches/include/linux/* include/linux/
 
           patch -p1 --forward --batch --no-backup-if-mismatch < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19.patch || true
-          echo "=== Daftar .rej sebelum penyesuaian ==="
+          echo "===pathlib Daftar .rej sebelum penyesuaian ==="
           find fs include -name "*.rej" | sort || true
           
           python3 -c 'import pathlib; s = pathlib.Path("include/linux/sched.h"); t = s.read_text(errors="ignore") if s.exists() else ""; ("susfs_task_state" not in t and "\trandomized_struct_fields_end" in t) and s.write_text(t.replace("\trandomized_struct_fields_end", "#ifdef CONFIG_KSU_SUSFS\n\tu64 susfs_task_state;\n\tu64 susfs_last_fake_mnt_id;\n#endif\n\trandomized_struct_fields_end", 1)); r = pathlib.Path("fs/readdir.c"); rt = r.read_text(errors="ignore") if r.exists() else ""; n = "buf->result = verify_dirent_name(name, namlen);"; ("susfs_sus_ino_for_filldir64" not in rt and n in rt) and r.write_text(rt.replace(n, "#ifdef CONFIG_KSU_SUSFS_SUS_PATH\n\tif (likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)\n\t\t&& susfs_sus_ino_for_filldir64(ino)) {\n\t\treturn 0;\n\t}\n#endif\n\t" + n))'
           python3 -c 'import pathlib; p = pathlib.Path("fs/proc/task_mmu.c"); t = p.read_text(errors="ignore") if p.exists() else ""; ("susfs_def.h" not in t and p.exists()) and p.write_text("#include <linux/susfs_def.h>\n" + t)'
-          python3 -c 'import pathlib; p = pathlib.Path("fs/namespace.c"); t = p.read_text(errors="ignore") if p.exists() else ""; hdr = "#include <linux/susfs_def.h>\n#include <linux/idr.h>\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\nstatic DEFINE_IDA(susfs_mnt_id_ida);\nstatic DEFINE_IDA(susfs_mnt_group_ida);\nextern bool susfs_is_current_ksu_domain(void);\nextern bool susfs_is_current_zygote_domain(void);\n#endif\n"; ("susfs_mnt_id_ida" not in t.split("susfs_mnt_alloc_id")[0] and p.exists()) and p.write_text(hdr + t)'
+          python3 -c 'import pathlib; p = pathlib.Path("fs/namespace.c"); t = p.read_text(errors="ignore") if p.exists() else ""; hdr = "#include <linux/susfs_def.h>\n#include <linux/idr.h>\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n#define CL_COPY_MNT_NS BIT(25)\n#define CL_ZYGOTE_COPY_MNT_NS BIT(26)\nstatic DEFINE_IDA(susfs_mnt_id_ida);\nstatic DEFINE_IDA(susfs_mnt_group_ida);\nextern bool susfs_is_current_ksu_domain(void);\nextern bool susfs_is_current_zygote_domain(void);\nextern bool susfs_is_auto_add_sus_bind_mount_enabled;\nextern bool susfs_is_auto_add_try_umount_for_bind_mount_enabled;\nextern void susfs_auto_add_sus_bind_mount(const char *pathname, struct path *path_target);\nextern void susfs_auto_add_try_umount_for_bind_mount(struct path *path);\n#endif\n"; ("CL_ZYGOTE_COPY_MNT_NS" not in t and p.exists()) and p.write_text(hdr + t)'
+
 
           find fs include -name "*.rej" -exec echo "=== SISA REJ: {} ===" \; -exec head -n 25 {} \;
           find fs include -name "*.rej" -delete
