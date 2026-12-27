@@ -15,6 +15,12 @@ on:
         options:
           - Permissive
           - Enforcing
+      use_susfs:
+        description: "Aktifkan SUSFS (hanya jika use_ksu dicentang)"
+        type: boolean
+        required: true
+        default: true
+
 
 permissions:
   contents: write
