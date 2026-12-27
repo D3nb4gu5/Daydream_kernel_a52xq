@@ -197,8 +197,24 @@ jobs:
           GCC_PREFIX=$(basename $(ls $GCC_PATH/*-as | head -n 1) | sed 's/as$//')
           echo "Detected GCC Prefix: $GCC_PREFIX"
           mkdir -p out
-          sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-Daydream"/' arch/arm64/configs/a52xq_defconfig
-          grep -q '^CONFIG_LOCALVERSION=' arch/arm64/configs/a52xq_defconfig || echo 'CONFIG_LOCALVERSION="-Daydream"' >> arch/arm64/configs/a52xq_defconfig
+          if grep -q 'enforcing_set(state, 0)' security/selinux/selinuxfs.c; then
+            SELINUX_LABEL="Permissive"
+          else
+            SELINUX_LABEL="Enforcing"
+          fi
+
+          if [ "${{ inputs.use_ksu }}" = "true" ]; then
+            KERNEL_LOCALVER="-Daydream+KSU-1.0-${SELINUX_LABEL}"
+          else
+            KERNEL_LOCALVER="-Daydream-${SELINUX_LABEL}"
+          fi
+
+          touch .scmversion
+          sed -i '/^CONFIG_LOCALVERSION=/d' arch/arm64/configs/a52xq_defconfig
+          sed -i '/^CONFIG_LOCALVERSION_AUTO=/d' arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_LOCALVERSION=\"${KERNEL_LOCALVER}\"" >> arch/arm64/configs/a52xq_defconfig
+          echo "# CONFIG_LOCALVERSION_AUTO is not set" >> arch/arm64/configs/a52xq_defconfig
+
           export PROJECT_NAME=a52xq
           export CONFIG_DRV_BUILD_IN=y
           export CONFIG_BUILD_ARM64_DT_OVERLAY=y
