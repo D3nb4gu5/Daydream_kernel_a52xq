@@ -142,16 +142,22 @@ jobs:
           echo "CONFIG_FIVE=n" >> "$DEFCONFIG"
           echo "CONFIG_UH=n" >> "$DEFCONFIG"
 
-          # 2. SELinux Kompatibel Android Baru (Matikan checkreqprot + permissive)
+          # 2. SELinux Kompatibel Android Baru (sesuai pilihan workflow_dispatch)
           grep -vE '^(CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE|CONFIG_SECURITY_SELINUX_DISABLE|CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE)=' "$DEFCONFIG" > "${DEFCONFIG}.tmp" && mv "${DEFCONFIG}.tmp" "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX=y" >> "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX_BOOTPARAM=y" >> "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX_DISABLE=n" >> "$DEFCONFIG"
-          echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
           echo "CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE=0" >> "$DEFCONFIG"
-          echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
-          sed -i 's|enforcing_set(state, value)|enforcing_set(state, 0)|g' security/selinux/selinuxfs.c
-          sed -i 's|selinux_enforcing_boot = 1|selinux_enforcing_boot = 0|g' security/selinux/hooks.c 2>/dev/null || true
+          if [ "${{ inputs.selinux_mode }}" = "Permissive" ]; then
+            echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
+            echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
+            sed -i 's|enforcing_set(state, value)|enforcing_set(state, 0)|g' security/selinux/selinuxfs.c
+            sed -i 's|selinux_enforcing_boot = 1|selinux_enforcing_boot = 0|g' security/selinux/hooks.c 2>/dev/null || true
+          else
+            echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
+            echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
+            sed -i 's|selinux_enforcing_boot = 0|selinux_enforcing_boot = 1|g' security/selinux/hooks.c 2>/dev/null || true
+          fi
 
           # Aktifkan pstore/ramoops agar log kernel tercatat jika terjadi early panic
           echo "CONFIG_PSTORE=y" >> "$DEFCONFIG"
