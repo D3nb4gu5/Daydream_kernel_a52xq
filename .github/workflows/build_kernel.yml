@@ -207,11 +207,7 @@ jobs:
           GCC_PREFIX=$(basename $(ls $GCC_PATH/*-as | head -n 1) | sed 's/as$//')
           echo "Detected GCC Prefix: $GCC_PREFIX"
           mkdir -p out
-          if grep -q 'enforcing_set(state, 0)' security/selinux/selinuxfs.c; then
-            SELINUX_LABEL="Permissive"
-          else
-            SELINUX_LABEL="Enforcing"
-          fi
+          SELINUX_LABEL="${{ inputs.selinux_mode }}"
 
           if [ "${{ inputs.use_ksu }}" = "true" ]; then
             KERNEL_LOCALVER="-Daydream+KSU-1.0-${SELINUX_LABEL}"
@@ -267,19 +263,18 @@ jobs:
         run: |
           STAMP=$(date '+%Y%m%d')
           if [ "${{ inputs.use_ksu }}" = "true" ]; then
-            OUT_NAME="kernel-a52xq-custom.zip"
-            LABEL="KSU"
+            VERSI="KSU-1.0"
           else
-            OUT_NAME="kernel-daydream-noksu.zip"
-            LABEL="NoKSU"
+            VERSI="NoKSU-1.0"
           fi
-          VERSIONED_ZIP="kernel-daydream-${LABEL}-build${{ github.run_number }}-${STAMP}.zip"
+          SELINUX="${{ inputs.selinux_mode }}"
+          VERSIONED_ZIP="Daydream-kernel-${VERSI}-${SELINUX}-${STAMP}.zip"
           cp touchGrass-KSU-OC-a52xq-ak3.zip "$VERSIONED_ZIP"
-          cp touchGrass-KSU-OC-a52xq-ak3.zip "$OUT_NAME"
-          gh release upload Kernel_A52xq "$VERSIONED_ZIP" "$OUT_NAME" --clobber
+          gh release upload Kernel_A52xq "$VERSIONED_ZIP" --clobber
           OLD_NOTES=$(gh release view Kernel_A52xq --json body --jq '.body')
-          NEW_ENTRY="- **build${{ github.run_number }}** (${STAMP}) — $(git log -1 --pretty=%s)"
+          NEW_ENTRY="- **${VERSIONED_ZIP}** (build${{ github.run_number }}, ${STAMP}) — $(git log -1 --pretty=%s)"
           gh release edit Kernel_A52xq --notes "${OLD_NOTES}"$'\n'"${NEW_ENTRY}"
+
 
       - name: Save ccache
         if: always()
