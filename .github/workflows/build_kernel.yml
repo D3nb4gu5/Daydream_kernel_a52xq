@@ -254,7 +254,7 @@ jobs:
               )
               fs_path.write_text(t)
 
-          for p_str in ("security/selinux/selinuxfs.c", "security/selinux/hooks.c",)
+          for p_str in ("security/selinux/selinuxfs.c", "security/selinux/hooks.c",):
               p = pathlib.Path(p_str)
               if not p.exists():
                   continue
