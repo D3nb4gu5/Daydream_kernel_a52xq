@@ -340,7 +340,7 @@ jobs:
           cp touchGrass-KSU-OC-a52xq-ak3.zip "$VERSIONED_ZIP"
           gh release upload Kernel_A52xq "$VERSIONED_ZIP"
           OLD_NOTES=$(gh release view Kernel_A52xq --json body --jq '.body')
-          NEW_ENTRY="- **${VERSIONED_ZIP}** (build${{ github.run_number }}, ${STAMP}) — $(git log -1 --pretty=%s)"
+          NEW_ENTRY="- **${VERSIONED_ZIP}** (build${{ github.run_number }}, ${STAMP}) — Manager: KernelSU-Next v3.4.0 / v3.4.2 Reguler — $(git log -1 --pretty=%s)"
           gh release edit Kernel_A52xq --notes "${OLD_NOTES}"$'\n'"${NEW_ENTRY}"
 
       - name: Save ccache
