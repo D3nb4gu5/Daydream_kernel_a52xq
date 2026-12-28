@@ -162,24 +162,21 @@ jobs:
           src = Path("/tmp/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19.patch").read_text(errors="ignore")
           out, skip = [], False
           for line in src.splitlines(keepends=True):
-              if line.startswith("diff --git "):
-                  skip = " b/fs/sdfat/" in line
+              if line.startswith(("diff --git ", "diff -u", "--- ")):
+                  skip = "fs/sdfat/" in line
               if not skip:
                   out.append(line)
           Path("/tmp/susfs_nosdfat.patch").write_text("".join(out))
           PY
 
           patch -p1 --forward --batch --no-backup-if-mismatch < /tmp/susfs_nosdfat.patch || true
-          REJS="$(find fs include -name "*.rej" | sort)"
-          if [ -n "$REJS" ]; then
-            echo "=== SISA REJ NON-SDFAT ==="
-            echo "$REJS"
-            for f in $REJS; do
-              echo "--- ISI $f ---"
+          for f in include/linux/sched.h.rej fs/namespace.c.rej fs/notify/fdinfo.c.rej fs/overlayfs/readdir.c.rej fs/proc/task_mmu.c.rej fs/readdir.c.rej kernel/sys.c.rej; do
+            if [ -f "$f" ]; then
+              echo "=== REJ: $f ==="
               cat "$f"
-            done
-            exit 1
-          fi
+            fi
+          done
+          exit 1
 
           if [ -d KernelSU-Next ]; then
             (
