@@ -231,7 +231,11 @@ jobs:
             echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
             echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
             sed -i -E 's|enforcing_set\(([^,]+),\s*[^)]+\)|enforcing_set(\1, 0)|g' security/selinux/selinuxfs.c
-            sed -i 's|selinux_enforcing_boot = 1|selinux_enforcing_boot = 0|g' security/selinux/hooks.c 2>/dev/null || true
+            sed -i -E 's|(selinux_state\.enforcing\s*=\s*)[^;]+;|\10;|g' security/selinux/selinuxfs.c security/selinux/hooks.c 2>/dev/null || true
+            sed -i -E 's|(selinux_enforcing\s*=\s*)[^;]+;|\10;|g' security/selinux/selinuxfs.c security/selinux/hooks.c 2>/dev/null || true
+            sed -i -E 's|(selinux_enforcing_boot\s*=\s*)[^;]+;|\10;|g' security/selinux/hooks.c 2>/dev/null || true
+            echo "=== Cek sel_write_enforce (Permissive) ==="
+            grep -n -A 25 'sel_write_enforce(' security/selinux/selinuxfs.c | head -n 26
           else
             echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
             echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
