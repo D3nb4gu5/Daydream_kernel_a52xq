@@ -93,14 +93,17 @@ jobs:
           bash /tmp/ksu_setup.sh "$KSU_REF"
           (
             cd KernelSU-Next
-            KSU_MATCH="$(git grep -lE 'KSU_MANAGER_VERSION_MIN|MANAGER_VERSION' kernel/ 2>/dev/null | head -n 1)"
-            if [ -n "$KSU_MATCH" ]; then
-              KSU_PIN="$(git log --format=%H -S '7' -- "$KSU_MATCH" | tail -n 1)"
-              [ -n "$KSU_PIN" ] && git checkout -f "${KSU_PIN}^" || true
+            git fetch --tags --force
+            # Kunci ke tag v3.4.0 (atau ganti ke v3.4.2 jika tag tersedia di repo)
+            KSU_TARGET_TAG="v3.4.0"
+            if git rev-parse -q --verify "refs/tags/${KSU_TARGET_TAG}" >/dev/null; then
+              git checkout -f "refs/tags/${KSU_TARGET_TAG}"
+            else
+              git checkout -f legacy
             fi
             echo "KernelSU-Next HEAD: $(git log -1 --oneline)"
+            echo "KernelSU-Next KSU_VERSION count: $(git rev-list --count HEAD)"
           )
-
 
           if [ -d KernelSU-Next/kernel ]; then
            find KernelSU-Next/kernel -type f \( -name "*.c" -o -name "*.h" \) -exec \
@@ -230,12 +233,39 @@ jobs:
           if [ "$SELINUX_MODE" = "Permissive" ]; then
             echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
             echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
-            sed -i -E 's|enforcing_set\(([^,]+),\s*[^)]+\)|enforcing_set(\1, 0)|g' security/selinux/selinuxfs.c
-            sed -i -E 's|(selinux_state\.enforcing\s*=\s*)[^;]+;|\10;|g' security/selinux/selinuxfs.c security/selinux/hooks.c 2>/dev/null || true
-            sed -i -E 's|(selinux_enforcing\s*=\s*)[^;]+;|\10;|g' security/selinux/selinuxfs.c security/selinux/hooks.c 2>/dev/null || true
-            sed -i -E 's|(selinux_enforcing_boot\s*=\s*)[^;]+;|\10;|g' security/selinux/hooks.c 2>/dev/null || true
+            python3 - <<'PY'
+          import pathlib, re
+
+          fs_path = pathlib.Path("security/selinux/selinuxfs.c")
+          if fs_path.exists():
+              t = fs_path.read_text(errors="ignore")
+              # 1. Abaikan semua percobaan userspace (init) menulis 1 ke /sys/fs/selinux/enforce
+              t = re.sub(
+                  r"(static\s+ssize_t\s+sel_write_enforce\s*\([^)]*\)\s*\{)",
+                  r"\1\n\t/* force permissive */\n\treturn count;",
+                  t,
+                  count=1,
+              )
+              # 2. Paksa nilai yang dibaca /sys/fs/selinux/enforce selalu '0'
+              t = re.sub(
+                  r"enforcing_enabled\s*\([^)]*\)",
+                  "0",
+                  t,
+              )
+              fs_path.write_text(t)
+
+          for p_str in ("security/selinux/selinuxfs.c", "security/selinux/hooks.c", "security/selinux/include/security.h"):
+              p = pathlib.Path(p_str)
+              if not p.exists():
+                  continue
+              t = p.read_text(errors="ignore")
+              t = re.sub(r"enforcing_set\(([^,)]+),\s*[^)]+\)", r"enforcing_set(\1, 0)", t)
+              t = re.sub(r"enforcing_set\(([^,)]+)\)", r"enforcing_set(0)", t)
+              t = re.sub(r"(selinux_enforcing_boot\s*=\s*)[^;]+;", r"\g<1>0;", t)
+              p.write_text(t)
+          PY
             echo "=== Cek sel_write_enforce (Permissive) ==="
-            grep -n -A 25 'sel_write_enforce(' security/selinux/selinuxfs.c | head -n 26
+            grep -n -A 12 'sel_write_enforce(' security/selinux/selinuxfs.c | head -n 14
           else
             echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
             echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
