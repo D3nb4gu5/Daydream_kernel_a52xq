@@ -23,12 +23,12 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout Kernel Source
+      - name: Memeriksa kode sumber kernel
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - name: Install Build Dependencies
+      - name: Memnginstall Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python2 python3 zip unzip device-tree-compiler
@@ -64,7 +64,7 @@ jobs:
           key: susfs4ksu-419-v1
 
           
-      - name: Configure Kernel (KernelSU Next Enforce & Permissive)
+      - name: Mengonfigurasi Kernel (KernelSU Next Enforce & Permissive)
         run: |
           DEFCONFIG="arch/arm64/configs/a52xq_defconfig"
           case "${{ inputs.varian }}" in
@@ -323,7 +323,7 @@ jobs:
           echo "CONFIG_ANDROID_BINDERFS=y" >> "$DEFCONFIG"
           echo "CONFIG_MEMFD_CREATE=y" >> "$DEFCONFIG"
 
-      - name: Setup cache
+      - name: Menyimpan cache
         uses: actions/cache/restore@v4
         with:
           path: ~/.ccache
@@ -331,7 +331,7 @@ jobs:
           restore-keys: |
             ccache-a52xq-ksu-${{ inputs.varian }}-
                
-      - name: Setup Environment & Build Kernel
+      - name: Menyiapkan Lingkungan dan membangun Kernel
         run: |
           export ARCH=arm64
           export SUBARCH=arm64
@@ -375,7 +375,7 @@ jobs:
             Image.gz
 
 
-      - name: Package with AnyKernel3
+      - name: Membungkus dengan AnyKernel3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -387,7 +387,7 @@ jobs:
           cd ak3_work
           zip -r9 ../touchGrass-KSU-OC-a52xq-ak3.zip * -x "*.git*"
 
-      - name: Upload Kernel to Released
+      - name: Mengunggah Kernel ke Rilis
         env:
           GH_TOKEN: ${{ github.token }}
           TZ: Asia/Jakarta
