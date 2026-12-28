@@ -280,7 +280,32 @@ jobs:
               "\tsusfs_spoof_uname(&tmp);\n"
               "#endif\n",
           )
+          
+          # 6. fs/susfs.c (cegah early init menandai partisi sistem sebelum /product termount)
+          p = Path("fs/susfs.c")
+          if p.exists():
+              t = p.read_text(errors="ignore")
+              target = "void susfs_auto_add_sus_ksu_default_mount(const char __user *to_pathname)\n{"
+              guard = (
+                  target
+                  + "\n\tchar early_buf[16];"
+                  + "\n\tlong copied;"
+                  + "\n\tif (unlikely(current->pid == 1 || !to_pathname))"
+                  + "\n\t\treturn;"
+                  + "\n\tcopied = strncpy_from_user(early_buf, to_pathname, sizeof(early_buf) - 1);"
+                  + "\n\tif (copied > 0) {"
+                  + "\n\t\tearly_buf[copied] = '\\0';"
+                  + "\n\t\tif (!strncmp(early_buf, \"/system\", 7) ||"
+                  + "\n\t\t    !strncmp(early_buf, \"/vendor\", 7) ||"
+                  + "\n\t\t    !strncmp(early_buf, \"/product\", 8) ||"
+                  + "\n\t\t    !strncmp(early_buf, \"/odm\", 4))"
+                  + "\n\t\t\treturn;"
+                  + "\n\t}\n"
+              )
+              if "char early_buf[16];" not in t and target in t:
+                  p.write_text(t.replace(target, guard, 1))
           PY
+
           find fs include kernel -name "*.rej" -delete
 
           if [ -d KernelSU-Next ]; then
