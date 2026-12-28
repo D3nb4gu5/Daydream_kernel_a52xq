@@ -28,7 +28,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Memnginstall Dependencies
+      - name: Memnginstal Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python2 python3 zip unzip device-tree-compiler
@@ -64,7 +64,7 @@ jobs:
           key: susfs4ksu-419-v1
 
           
-      - name: Mengonfigurasi Kernel (KernelSU Next Enforce & Permissive)
+      - name: Mengonfigurasi Kernel (KernelSU Next Enforcing+Permissive+SUSFS)
         run: |
           DEFCONFIG="arch/arm64/configs/a52xq_defconfig"
           case "${{ inputs.varian }}" in
