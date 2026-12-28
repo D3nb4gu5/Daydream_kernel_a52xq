@@ -33,7 +33,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python2 python3 zip unzip device-tree-compiler
           
-      - name: Apply Android 17 Patches
+      - name: Menerapkan Patch Android 17
         run: |
           if [ -f a52q_kernel_v1.2_source_changes.zip ]; then
             mkdir -p a17_patches
@@ -64,7 +64,7 @@ jobs:
           key: susfs4ksu-419-v1
 
           
-      - name: Configure Kernel (One UI 9 Minimal)
+      - name: Configure Kernel (KernelSU Next Enforce & Permissive)
         run: |
           DEFCONFIG="arch/arm64/configs/a52xq_defconfig"
           case "${{ inputs.varian }}" in
