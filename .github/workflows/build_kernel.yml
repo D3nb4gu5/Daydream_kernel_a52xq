@@ -103,14 +103,25 @@ jobs:
           ls -la drivers/kernelsu
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           p = Path("KernelSU-Next/kernel/compat/kernel_compat.h")
           if p.exists():
               t = p.read_text()
-              t = re.sub(
-                  r"static inline ssize_t __strscpy_pad\([^)]*\)\s*\{[^}]*\}",
-                  (
+              marker = "static inline ssize_t __strscpy_pad("
+              if marker in t:
+                  start = t.index(marker)
+                  brace = t.index("{", start)
+                  depth = 0
+                  end = brace
+                  for i in range(brace, len(t)):
+                      if t[i] == "{":
+                          depth += 1
+                      elif t[i] == "}":
+                          depth -= 1
+                          if depth == 0:
+                              end = i + 1
+                              break
+                  replacement = (
                       "static inline ssize_t strscpy_pad(char *dest, const char *src, size_t count)\n"
                       "{\n"
                       "\tssize_t written = strscpy(dest, src, count);\n"
@@ -118,10 +129,9 @@ jobs:
                       "\t\tmemset(dest + written, 0, count - (size_t)written);\n"
                       "\treturn written;\n"
                       "}"
-                  ),
-                  t,
-              )
-              p.write_text(t)
+                  )
+                  t = t[:start] + replacement + t[end:]
+                  p.write_text(t)
           PY
 
            sed -i '/CONFIG_KSU/d' "$DEFCONFIG"
