@@ -89,7 +89,18 @@ jobs:
 
           curl -fsSL --retry 3 "$SETUP_URL" -o /tmp/ksu_setup.sh
           head -n 1 /tmp/ksu_setup.sh | grep -q "^#!" || { echo "Gagal mengunduh setup.sh (bukan skrip shell)"; exit 1; }
-          bash /tmp/ksu_setup.sh legacy
+          KSU_REF="legacy"
+          bash /tmp/ksu_setup.sh "$KSU_REF"
+          (
+            cd KernelSU-Next
+            KSU_MATCH="$(git grep -lE 'KSU_MANAGER_VERSION_MIN|MANAGER_VERSION' kernel/ 2>/dev/null | head -n 1)"
+            if [ -n "$KSU_MATCH" ]; then
+              KSU_PIN="$(git log --format=%H -S '7' -- "$KSU_MATCH" | tail -n 1)"
+              [ -n "$KSU_PIN" ] && git checkout -f "${KSU_PIN}^" || true
+            fi
+            echo "KernelSU-Next HEAD: $(git log -1 --oneline)"
+          )
+
 
           if [ -d KernelSU-Next/kernel ]; then
            find KernelSU-Next/kernel -type f \( -name "*.c" -o -name "*.h" \) -exec \
