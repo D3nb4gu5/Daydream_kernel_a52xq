@@ -93,17 +93,14 @@ jobs:
           bash /tmp/ksu_setup.sh "$KSU_REF"
           (
             cd KernelSU-Next
-            git fetch --tags --force
-            # Kunci ke tag v3.4.0 (atau ganti ke v3.4.2 jika tag tersedia di repo)
-            KSU_TARGET_TAG="v3.4.0"
-            if git rev-parse -q --verify "refs/tags/${KSU_TARGET_TAG}" >/dev/null; then
-              git checkout -f "refs/tags/${KSU_TARGET_TAG}"
-            else
-              git checkout -f legacy
-            fi
+            git fetch --unshallow 2>/dev/null || true
+            git fetch origin legacy --tags --force
+            git checkout -f refs/tags/v3.4.0-legacy
             echo "KernelSU-Next HEAD: $(git log -1 --oneline)"
             echo "KernelSU-Next KSU_VERSION count: $(git rev-list --count HEAD)"
           )
+          ln -sfn "$(pwd)/KernelSU-Next/kernel" drivers/kernelsu
+          ls -la drivers/kernelsu
 
           if [ -d KernelSU-Next/kernel ]; then
            find KernelSU-Next/kernel -type f \( -name "*.c" -o -name "*.h" \) -exec \
