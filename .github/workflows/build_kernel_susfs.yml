@@ -137,6 +137,13 @@ jobs:
            SUSFS_HOST="${SUSFS_HOST}.com"
           [ -d /tmp/susfs4ksu/.git ] || git clone --depth=1 --branch kernel-4.19 "https://${SUSFS_HOST}/simonpunk/susfs4ksu.git" /tmp/susfs4ksu
           
+          cd KernelSU-Next
+          KSU_PATCH=$(ls /tmp/susfs4ksu/kernel_patches/KernelSU/*.patch | head -n 1)
+          echo "Applying: $KSU_PATCH"
+          patch -p1 --forward --batch --no-backup-if-mismatch < "$KSU_PATCH" || true
+          find . -name "*.rej" -exec echo "=== REJ: {} ===" \; -exec cat {} \;
+          cd ..
+
            cp -rf /tmp/susfs4ksu/kernel_patches/fs/* fs/
            cp -rf /tmp/susfs4ksu/kernel_patches/include/linux/* include/linux/
 
