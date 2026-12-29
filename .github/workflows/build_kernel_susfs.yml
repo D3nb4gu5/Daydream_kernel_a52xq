@@ -70,8 +70,7 @@ jobs:
           rm -rf KernelSU-Next drivers/kernelsu
           GH="https://github.com"
           REPO="$GH/KernelSU-Next/KernelSU-Next.git"
-          git clone --depth=1 -b legacy-susfs "$REPO" KernelSU-Next \
-          || git clone --depth=1 -b legacy "$REPO" KernelSU-Next
+          git clone --depth=1 -b legacy "$REPO" KernelSU-Next
 
           ln -sfn "$(pwd)/KernelSU-Next/kernel" drivers/kernelsu
           ls -la drivers/kernelsu
