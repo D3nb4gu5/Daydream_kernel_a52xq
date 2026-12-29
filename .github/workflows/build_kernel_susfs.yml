@@ -307,22 +307,88 @@ jobs:
               python3 -c 'import pathlib; p = pathlib.Path("kernel/core/init.c"); t = p.read_text(errors="ignore"); ("void setenforce(" not in t) and p.write_text(t + "\nvoid __attribute__((weak)) setenforce(bool val) {}\n")'
               python3 -c 'import pathlib; p = pathlib.Path("kernel/selinux/selinux.h"); t = p.read_text(errors="ignore") if p.exists() else ""; ("susfs_is_sid_equal" not in t and p.exists()) and p.write_text(t + "\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\nbool susfs_is_sid_equal(void *sec, u32 sid2);\nu32 susfs_get_sid_from_name(const char *secctx_name);\nu32 susfs_get_current_sid(void);\nvoid susfs_set_zygote_sid(void);\nbool susfs_is_current_zygote_domain(void);\nvoid susfs_set_ksu_sid(void);\nbool susfs_is_current_ksu_domain(void);\nvoid susfs_set_init_sid(void);\nbool susfs_is_current_init_domain(void);\n#endif\n")'
               python3 -c 'import pathlib; p = pathlib.Path("kernel/core/init.c"); t = p.read_text(errors="ignore") if p.exists() else ""; shim = "\n#ifdef CONFIG_KSU_SUSFS\n#include <linux/cred.h>\n#include <linux/sched.h>\n#include <linux/string.h>\nbool susfs_is_auto_add_sus_bind_mount_enabled = true;\nbool susfs_is_auto_add_sus_ksu_default_mount_enabled = false;\nbool susfs_is_auto_add_try_umount_for_bind_mount_enabled = true;\nbool susfs_is_current_ksu_domain(void) { return uid_eq(current_uid(), GLOBAL_ROOT_UID) || !strncmp(current->comm, \"ksud\", 4); }\nbool susfs_is_current_zygote_domain(void) { return !strncmp(current->comm, \"zygote\", 6); }\nvoid susfs_try_umount_all(uid_t uid) {}\nvoid ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid) {}\n#endif\n"; ("susfs_is_auto_add_sus_bind_mount_enabled" not in t and p.exists()) and p.write_text(t + shim)'
-              echo "=== Daftar file C/H di KernelSU-Next/kernel ==="
-              find kernel -maxdepth 3 -type f \( -name "*.c" -o -name "*.h" \) | sort
+              python3 - <<'PY'
+              from pathlib import Path
+              import re
 
-              echo "=== Lokasi supercall / ioctl / reboot handler ==="
-              grep -rnE "ksu_handle_sys_reboot|do_manage_mark|KSU_IOCTL|supercall|0xdeadbeef" kernel/ | head -n 45
+              def_text = Path("../include/linux/susfs_def.h").read_text(errors="ignore")
+              defs = dict(re.findall(r"#define\s+(CMD_SUSFS_[A-Z0-9_]+)\s+(0x[0-9a-fA-F]+|\d+)", def_text))
+              print("CMD_SUSFS ditemukan:", defs)
 
-              echo "=== Daftar .rej yang gagal ==="
-              find . -name "*.rej" | sort
+              def cmd_val(name, fallback):
+                  return defs.get(name, fallback)
+
+              sc_path = Path("kernel/supercall/supercall.c")
+              t = sc_path.read_text(errors="ignore")
+              marker = "/* daydream_susfs_supercall_bridge */"
+              if marker not in t:
+                  header = (
+                      f"{marker}\n"
+                      "#ifdef CONFIG_KSU_SUSFS\n"
+                      "#include <linux/susfs.h>\n"
+                      "#include <linux/susfs_def.h>\n"
+                      "#include <linux/uaccess.h>\n"
+                      "#include <linux/cred.h>\n"
+                      "extern int susfs_add_sus_kstat(struct st_susfs_sus_kstat * __user user_info);\n"
+                      "extern int susfs_update_sus_kstat(struct st_susfs_sus_kstat * __user user_info);\n"
+                      "extern int susfs_add_try_umount(struct st_susfs_try_umount * __user user_info);\n"
+                      "extern int susfs_set_uname(struct st_susfs_uname * __user user_info);\n"
+                      "extern int susfs_set_log(bool enabled);\n"
+                      "extern int susfs_add_open_redirect(struct st_susfs_open_redirect * __user user_info);\n"
+                      "static int daydream_handle_susfs_cmd(unsigned int cmd, void __user **arg4)\n"
+                      "{\n"
+                      "\tvoid __user *arg = arg4 ? *arg4 : NULL;\n"
+                      "\tif (!uid_eq(current_uid(), GLOBAL_ROOT_UID))\n"
+                      "\t\treturn -EPERM;\n"
+                      "\tswitch (cmd) {\n"
+                      "#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT\n"
+                      f"\tcase {cmd_val('CMD_SUSFS_ADD_SUS_KSTAT', '0x55570')}:\n"
+                      "\t\treturn susfs_add_sus_kstat((struct st_susfs_sus_kstat __user *)arg);\n"
+                      f"\tcase {cmd_val('CMD_SUSFS_UPDATE_SUS_KSTAT', '0x55571')}:\n"
+                      "\t\treturn susfs_update_sus_kstat((struct st_susfs_sus_kstat __user *)arg);\n"
+                      "#endif\n"
+                      "#ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT\n"
+                      f"\tcase {cmd_val('CMD_SUSFS_ADD_TRY_UMOUNT', '0x55580')}:\n"
+                      "\t\treturn susfs_add_try_umount((struct st_susfs_try_umount __user *)arg);\n"
+                      "#endif\n"
+                      "#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME\n"
+                      f"\tcase {cmd_val('CMD_SUSFS_SET_UNAME', '0x55590')}:\n"
+                      "\t\treturn susfs_set_uname((struct st_susfs_uname __user *)arg);\n"
+                      "#endif\n"
+                      "#ifdef CONFIG_KSU_SUSFS_ENABLE_LOG\n"
+                      f"\tcase {cmd_val('CMD_SUSFS_ENABLE_LOG', '0x555a0')}:\n"
+                      "\t\treturn susfs_set_log((bool)(unsigned long)arg);\n"
+                      "#endif\n"
+                      "#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT\n"
+                      f"\tcase {cmd_val('CMD_SUSFS_ADD_OPEN_REDIRECT', '0x555c0')}:\n"
+                      "\t\treturn susfs_add_open_redirect((struct st_susfs_open_redirect __user *)arg);\n"
+                      "#endif\n"
+                      "\tdefault:\n"
+                      "\t\treturn -ENOIOCTLCMD;\n"
+                      "\t}\n"
+                      "}\n"
+                      "#endif\n"
+                  )
+                  pat = r"(int\s+ksu_handle_sys_reboot\s*\([^)]*\)\s*\{)"
+                  hook = (
+                      r"\1\n"
+                      "#ifdef CONFIG_KSU_SUSFS\n"
+                      "\tif (magic1 == 0xDEADBEEF) {\n"
+                      "\t\tint _sret = daydream_handle_susfs_cmd(cmd, arg4);\n"
+                      "\t\tif (_sret != -ENOIOCTLCMD)\n"
+                      "\t\t\treturn _sret;\n"
+                      "\t}\n"
+                      "#endif\n"
+                  )
+                  t_new, n = re.subn(pat, hook, t, count=1)
+                  if n == 0:
+                      raise SystemExit("GAGAL menyuntikkan bridge ke ksu_handle_sys_reboot")
+                  sc_path.write_text(header + "\n" + t_new)
+                  print("OK: bridge SUSFS terpasang di kernel/supercall/supercall.c")
+              PY
               find . -name "*.rej" -delete
             )
           fi
-          echo "=== Fungsi & CMD di fs/susfs.c dan include/linux/susfs_def.h ==="
-          grep -nE "^(int|void|bool) susfs_" fs/susfs.c | head -n 40
-          grep -nE "CMD_SUSFS_|0x555" include/linux/susfs_def.h fs/susfs.c | head -n 45
-          exit 1
-
 
           echo "CONFIG_KSU_SUSFS=y" >> "$DEFCONFIG"
           echo "# CONFIG_KSU_SUSFS_SUS_PATH is not set" >> "$DEFCONFIG"
