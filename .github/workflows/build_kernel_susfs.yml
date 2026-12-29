@@ -141,8 +141,14 @@ jobs:
                   out.append(line)
           Path("/tmp/susfs_nosdfat.patch").write_text("".join(out))
           PY
-
           patch -p1 --forward --batch --no-backup-if-mismatch < /tmp/susfs_nosdfat.patch || true
+          if [ -f fs/namespace.c.rej ]; then
+            echo "=== ISI fs/namespace.c.rej ==="
+            cat fs/namespace.c.rej
+          fi
+          echo "=== BARIS 1-40 fs/namespace.c ==="
+          nl -ba fs/namespace.c | sed -n '1,40p'
+
           python3 - <<'PY'
           from pathlib import Path
           import re
