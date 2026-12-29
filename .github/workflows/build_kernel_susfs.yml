@@ -541,10 +541,6 @@ jobs:
               if not p.exists():
                   continue
               t = p.read_text(errors="ignore")
-              t = re.sub(r"enforcing_set\(([^,)]+),\s*[^)]+\)", r"enforcing_set(\1, 0)", t)
-              t = re.sub(r"enforcing_set\(([^,)]+)\)", r"enforcing_set(0)", t)
-              t = re.sub(r"(selinux_enforcing_boot\s*=\s*)[^;]+;", r"\g<1>0;", t)
-              t = re.sub(r"(selinux_enforcing\s*=\s*)[^;]+;", r"\g<1>0;", t)
               p.write_text(t)
           PY
             echo "=== Cek sel_write_enforce (Permissive) ==="
