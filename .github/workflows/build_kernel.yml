@@ -483,9 +483,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.ccache
-          key: ccache-a52xq-ksu-${{ inputs.varian }}-${{ github.run_id }}
+          key: ccache-a52xq-ksu-v2-${{ inputs.varian }}-${{ github.run_id }}
           restore-keys: |
-            ccache-a52xq-ksu-${{ inputs.varian }}-
+            ccache-a52xq-ksu-v2-${{ inputs.varian }}-
                
       - name: Menyiapkan Lingkungan dan membangun Kernel
         run: |
