@@ -339,8 +339,10 @@ jobs:
           t = p.read_text(errors="ignore")
           decl = "extern void ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid);\n"
           if "extern void ksu_try_umount(" not in t:
-              p.write_text(t.replace("void susfs_try_umount(", decl + "void susfs_try_umount(", 1))
+              idx = t.find("\n", t.find("#include ")) + 1
+              p.write_text(t[:idx] + decl + t[idx:])
           PY
+
           echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> "$DEFCONFIG"
           # Pengaman agar sysfs audio tidak memicu panic saat boot awal One UI 9
           python3 -c '
