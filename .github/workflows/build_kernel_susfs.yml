@@ -141,7 +141,38 @@ jobs:
              else
                echo "HILANG: $sym"
              fi
-           done              
+           done
+          python3 - <<'PY'
+           from pathlib import Path
+           import re
+
+           rw = Path("fs/read_write.c")
+           if rw.exists():
+               t = rw.read_text(errors="ignore")
+               if "ksu_handle_vfs_read" not in t:
+                   decl = (
+                       "#ifdef CONFIG_KSU_MANUAL_HOOK\n"
+                       "extern int ksu_handle_vfs_read(struct file **file_ptr, char __user **buf_ptr,\n"
+                       "\t\t\t\tsize_t *count_ptr, loff_t **pos);\n"
+                       "#endif\n"
+                   )
+                   pat = r"(ssize_t\s+vfs_read\s*\(\s*struct\s+file\s*\*\s*(\w+)\s*,\s*char\s+__user\s*\*\s*(\w+)\s*,\s*size_t\s+(\w+)\s*,\s*loff_t\s*\*\s*(\w+)\s*\)\s*\{)"
+                   def inject(m):
+                       f, b, c, p = m.group(2), m.group(3), m.group(4), m.group(5)
+                       return (
+                           f"{m.group(1)}\n"
+                           "#ifdef CONFIG_KSU_MANUAL_HOOK\n"
+                           f"\tksu_handle_vfs_read(&{f}, &{b}, &{c}, &{p});\n"
+                           "#endif\n"
+                       )
+                   new_t, n = re.subn(pat, inject, t, count=1)
+                   if n:
+                       rw.write_text(decl + new_t)
+                       print("OK: ksu_handle_vfs_read disuntikkan ke fs/read_write.c")
+                   else:
+                       print("GAGAL: tanda tangan vfs_read tidak cocok")
+           PY
+
            SUSFS_HOST="gitlab"
            SUSFS_HOST="${SUSFS_HOST}.com"
           [ -d /tmp/susfs4ksu/.git ] || git clone --depth=1 --branch kernel-4.19 "https://${SUSFS_HOST}/simonpunk/susfs4ksu.git" /tmp/susfs4ksu
