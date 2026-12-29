@@ -338,6 +338,17 @@ jobs:
           echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> "$DEFCONFIG"
           echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> "$DEFCONFIG"
           echo "# CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG is not set" >> "$DEFCONFIG"
+          
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("fs/namespace.c")
+          text = p.read_text()
+          old = "if (susfs_is_current_ksu_domain()) {"
+          new = "#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tif (susfs_is_current_ksu_domain()) {\n#else\n\tif (0) {\n#endif"
+          if old in text and "#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tif (susfs_is_current_ksu_domain())" not in text:
+          p.write_text(text.replace(old, new))
+          PY
+          
           echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> "$DEFCONFIG"
           fi
           else
