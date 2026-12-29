@@ -134,7 +134,14 @@ jobs:
            head -n 1 /tmp/ksu_hook.sh | grep -q "^#!" || { echo "Gagal mengunduh hook.sh (bukan skrip shell)"; exit 1; }
            bash /tmp/ksu_hook.sh
            grep -q "ksu_handle_sys_reboot" kernel/reboot.c && echo "Manual hook terpasang di kernel/reboot.c"
-              
+           echo "=== Cek manual hook KSU di fs/ dan kernel/ ==="
+           for sym in ksu_handle_execveat ksu_handle_faccessat ksu_handle_stat ksu_handle_vfs_read ksu_handle_input_handle_event; do
+             if grep -rn "$sym" fs/ kernel/ drivers/input/ >/dev/null 2>&1; then
+               echo "OK: $sym"
+             else
+               echo "HILANG: $sym"
+             fi
+           done              
            SUSFS_HOST="gitlab"
            SUSFS_HOST="${SUSFS_HOST}.com"
           [ -d /tmp/susfs4ksu/.git ] || git clone --depth=1 --branch kernel-4.19 "https://${SUSFS_HOST}/simonpunk/susfs4ksu.git" /tmp/susfs4ksu
@@ -479,30 +486,26 @@ jobs:
           echo "CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE=0" >> "$DEFCONFIG"
           
           if [ "$SELINUX_MODE" = "Permissive" ]; then
+            grep -vE '^CONFIG_SECURITY_SELINUX_BOOTPARAM_VALUE=' "$DEFCONFIG" > "${DEFCONFIG}.tmp" && mv "${DEFCONFIG}.tmp" "$DEFCONFIG"
             echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
             echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
+            echo "CONFIG_SECURITY_SELINUX_BOOTPARAM_VALUE=0" >> "$DEFCONFIG"
             python3 - <<'PY'
           import pathlib, re
 
           fs_path = pathlib.Path("security/selinux/selinuxfs.c")
           if fs_path.exists():
               t = fs_path.read_text(errors="ignore")
-              # 1. Abaikan semua percobaan userspace (init) menulis 1 ke /sys/fs/selinux/enforce
               t = re.sub(
                   r"(static\s+ssize_t\s+sel_write_enforce\s*\([^)]*\)\s*\{)",
                   r"\1\n\t/* force permissive */\n\treturn count;",
                   t,
                   count=1,
               )
-              # 2. Paksa nilai yang dibaca /sys/fs/selinux/enforce selalu '0'
-              t = re.sub(
-                  r"enforcing_enabled\s*\([^)]*\)",
-                  "0",
-                  t,
-              )
+              t = re.sub(r"enforcing_enabled\s*\([^)]*\)", "0", t)
               fs_path.write_text(t)
 
-          for p_str in ("security/selinux/selinuxfs.c", "security/selinux/hooks.c",):
+          for p_str in ("security/selinux/selinuxfs.c", "security/selinux/hooks.c"):
               p = pathlib.Path(p_str)
               if not p.exists():
                   continue
@@ -510,6 +513,7 @@ jobs:
               t = re.sub(r"enforcing_set\(([^,)]+),\s*[^)]+\)", r"enforcing_set(\1, 0)", t)
               t = re.sub(r"enforcing_set\(([^,)]+)\)", r"enforcing_set(0)", t)
               t = re.sub(r"(selinux_enforcing_boot\s*=\s*)[^;]+;", r"\g<1>0;", t)
+              t = re.sub(r"(selinux_enforcing\s*=\s*)[^;]+;", r"\g<1>0;", t)
               p.write_text(t)
           PY
             echo "=== Cek sel_write_enforce (Permissive) ==="
