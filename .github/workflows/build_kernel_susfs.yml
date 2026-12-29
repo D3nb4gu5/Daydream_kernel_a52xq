@@ -387,7 +387,7 @@ jobs:
                       raise SystemExit("GAGAL menyuntikkan bridge ke ksu_handle_sys_reboot")
                   sc_path.write_text(header + "\n" + t_new)
                   print("OK: bridge SUSFS terpasang di kernel/supercall/supercall.c")
-              PY
+          PY
               find . -name "*.rej" -delete
             )
           fi
