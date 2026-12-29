@@ -54,13 +54,6 @@ jobs:
 
             rm -rf a17_patches
           fi
-
-      - name: Cache susfs4ksu
-        uses: actions/cache@v4
-        with:
-          path: /tmp/susfs4ksu
-          key: susfs4ksu-419-v1
-
           
       - name: Mengonfigurasi Kernel (KernelSU Next Enforcing+Permissive+SUSFS)
         run: |
@@ -69,10 +62,7 @@ jobs:
             KSU+*) USE_KSU=true ;;
             *) USE_KSU=false ;;
           esac
-          case "${{ inputs.varian }}" in
-            *+SUSFS) USE_SUSFS=true ;;
-            *) USE_SUSFS=false ;;
-          esac
+
           case "${{ inputs.varian }}" in
             *+Enforcing*) SELINUX_MODE="Enforcing" ;;
             *) SELINUX_MODE="Permissive" ;;
