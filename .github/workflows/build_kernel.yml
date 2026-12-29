@@ -348,6 +348,15 @@ jobs:
           if old in text and "#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tif (susfs_is_current_ksu_domain())" not in text:
               p.write_text(text.replace(old, new))
           PY
+          
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("fs/susfs.c")
+          t = p.read_text(errors="ignore")
+          decl = "extern void ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid);\n"
+          if "extern void ksu_try_umount(" not in t:
+              p.write_text(t.replace("void susfs_try_umount(", decl + "void susfs_try_umount(", 1))
+          PY
 
           echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> "$DEFCONFIG"
           fi
