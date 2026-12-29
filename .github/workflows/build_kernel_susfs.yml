@@ -60,9 +60,11 @@ jobs:
           key: susfs4ksu-419-v2
           
       - name: Mengonfigurasi Kernel (KernelSU Next Enforcing+Permissive+SUSFS)
+        env:
+          INPUT_VARIAN: ${{ inputs.varian }}
         run: |
           DEFCONFIG="arch/arm64/configs/a52xq_defconfig"
-          case "${{ inputs.varian }}" in
+          case "$INPUT_VARIAN" in
             *+Enforcing*) SELINUX_MODE="Enforcing" ;;
             *) SELINUX_MODE="Permissive" ;;
           esac
