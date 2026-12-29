@@ -58,3 +58,491 @@ jobs:
         with:
           path: /tmp/susfs4ksu
           key: susfs4ksu-419-v1
+          
+      - name: Mengonfigurasi Kernel (KernelSU Next Enforcing+Permissive+SUSFS)
+        run: |
+          DEFCONFIG="arch/arm64/configs/a52xq_defconfig"
+          case "${{ inputs.varian }}" in
+            *+Enforcing*) SELINUX_MODE="Enforcing" ;;
+            *) SELINUX_MODE="Permissive" ;;
+          esac
+          echo "=== Jalur DENGAN KernelSU-Next (legacy + manual hook) ==="
+          rm -rf KernelSU-Next drivers/kernelsu
+          RAW_HOST="raw.githubusercontent"
+          RAW_HOST="${RAW_HOST}.com"
+          SETUP_URL="https://${RAW_HOST}/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
+
+          curl -fsSL --retry 3 "$SETUP_URL" -o /tmp/ksu_setup.sh
+          head -n 1 /tmp/ksu_setup.sh | grep -q "^#!" || { echo "Gagal mengunduh setup.sh (bukan skrip shell)"; exit 1; }
+          KSU_REF="legacy"
+          bash /tmp/ksu_setup.sh "$KSU_REF"
+          (
+            cd KernelSU-Next
+            git fetch --unshallow 2>/dev/null || true
+            git fetch origin legacy --tags --force
+            git checkout -f refs/tags/v3.4.0-legacy
+            echo "KernelSU-Next HEAD: $(git log -1 --oneline)"
+            echo "KernelSU-Next KSU_VERSION count: $(git rev-list --count HEAD)"
+          )
+          ln -sfn "$(pwd)/KernelSU-Next/kernel" drivers/kernelsu
+          ls -la drivers/kernelsu
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("KernelSU-Next/kernel/compat/kernel_compat.h")
+          if p.exists():
+              t = p.read_text()
+              marker = "static inline ssize_t __strscpy_pad("
+              if marker in t:
+                  start = t.index(marker)
+                  brace = t.index("{", start)
+                  depth = 0
+                  end = brace
+                  for i in range(brace, len(t)):
+                      if t[i] == "{":
+                          depth += 1
+                      elif t[i] == "}":
+                          depth -= 1
+                          if depth == 0:
+                              end = i + 1
+                              break
+                  replacement = (
+                      "static inline ssize_t strscpy_pad(char *dest, const char *src, size_t count)\n"
+                      "{\n"
+                      "\tssize_t written = strscpy(dest, src, count);\n"
+                      "\tif (written >= 0 && (size_t)written < count)\n"
+                      "\t\tmemset(dest + written, 0, count - (size_t)written);\n"
+                      "\treturn written;\n"
+                      "}"
+                  )
+                  t = t[:start] + replacement + t[end:]
+                  p.write_text(t)
+          PY
+
+           sed -i '/CONFIG_KSU/d' "$DEFCONFIG"
+           sed -i '/CONFIG_KPROBES/d' "$DEFCONFIG"
+           echo "CONFIG_KSU=y" >> "$DEFCONFIG"
+           echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$DEFCONFIG"
+           echo "CONFIG_KSU_KPROBES_HOOK=n" >> "$DEFCONFIG"
+           echo "CONFIG_KPROBES=n" >> "$DEFCONFIG"
+           RAW_HOST="raw.githubusercontent"
+           RAW_HOST="${RAW_HOST}.com"
+           HOOK_URL="https://${RAW_HOST}/JackA1ltman/NonGKI_Kernel_Build_2nd/main/Patches/syscall_hook_patches.sh"
+           curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors "$HOOK_URL" -o /tmp/ksu_hook.sh
+           head -n 1 /tmp/ksu_hook.sh | grep -q "^#!" || { echo "Gagal mengunduh hook.sh (bukan skrip shell)"; exit 1; }
+           bash /tmp/ksu_hook.sh
+           grep -q "ksu_handle_sys_reboot" kernel/reboot.c && echo "Manual hook terpasang di kernel/reboot.c"
+              
+           SUSFS_HOST="gitlab"
+           SUSFS_HOST="${SUSFS_HOST}.com"
+          [ -d /tmp/susfs4ksu/.git ] || git clone --depth=1 --branch kernel-4.19 "https://${SUSFS_HOST}/simonpunk/susfs4ksu.git" /tmp/susfs4ksu
+          
+           cp -rf /tmp/susfs4ksu/kernel_patches/fs/* fs/
+           cp -rf /tmp/susfs4ksu/kernel_patches/include/linux/* include/linux/
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          src = Path("/tmp/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19.patch").read_text(errors="ignore")
+          out, skip = [], False
+          for line in src.splitlines(keepends=True):
+              if line.startswith(("diff --git ", "diff -u", "--- ")):
+                  skip = "fs/sdfat/" in line
+              if not skip:
+                  out.append(line)
+          Path("/tmp/susfs_nosdfat.patch").write_text("".join(out))
+          PY
+
+          patch -p1 --forward --batch --no-backup-if-mismatch < /tmp/susfs_nosdfat.patch || true
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          def patch_once(path, old, new):
+              p = Path(path)
+              t = p.read_text(errors="ignore")
+              if new not in t and old in t:
+                  p.write_text(t.replace(old, new, 1))
+
+          # 1. include/linux/sched.h (biang kerok utama bootloop: field task_struct)
+          p = Path("include/linux/sched.h")
+          t = p.read_text(errors="ignore")
+          if "susfs_task_state;" not in t:
+              t = t.replace(
+                  "\trandomized_struct_fields_end",
+                  "#ifdef CONFIG_KSU_SUSFS\n"
+                  "\tu64 susfs_task_state;\n"
+                  "\tu64 susfs_last_fake_mnt_id;\n"
+                  "#endif\n"
+                  "\trandomized_struct_fields_end",
+                  1,
+              )
+              p.write_text(t)
+
+          # 2. fs/namespace.c (include + copy_mnt_ns)
+          patch_once(
+              "fs/namespace.c",
+              '#include "internal.h"\n',
+              '#include "internal.h"\n'
+              "#if defined(CONFIG_KSU_SUSFS_SUS_MOUNT) || defined(CONFIG_KSU_SUSFS_TRY_UMOUNT)\n"
+              "#include <linux/susfs_def.h>\n"
+              "#endif\n"
+              "#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n"
+              "extern bool susfs_is_current_ksu_domain(void);\n"
+              "extern bool susfs_is_current_zygote_domain(void);\n"
+              "static DEFINE_IDA(susfs_mnt_id_ida);\n"
+              "static DEFINE_IDA(susfs_mnt_group_ida);\n"
+              "#define CL_ZYGOTE_COPY_MNT_NS BIT(24)\n"
+              "#define CL_COPY_MNT_NS BIT(25)\n"
+              "#endif\n"
+              "#ifdef CONFIG_KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT\n"
+              "extern void susfs_auto_add_sus_ksu_default_mount(const char __user *to_pathname);\n"
+              "extern bool susfs_is_auto_add_sus_ksu_default_mount_enabled;\n"
+              "#endif\n"
+              "#ifdef CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT\n"
+              "extern int susfs_auto_add_sus_bind_mount(const char *pathname, struct path *path_target);\n"
+              "extern bool susfs_is_auto_add_sus_bind_mount_enabled;\n"
+              "#endif\n"
+              "#ifdef CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT\n"
+              "extern void susfs_auto_add_try_umount_for_bind_mount(struct path *path);\n"
+              "extern bool susfs_is_auto_add_try_umount_for_bind_mount_enabled;\n"
+              "#endif\n",
+          )
+          patch_once(
+              "fs/namespace.c",
+              "\tnew = copy_tree(old, old->mnt.mnt_root, copy_flags);\n",
+              "#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n"
+              "\tcopy_flags |= CL_COPY_MNT_NS;\n"
+              "\tif (is_zygote_pid) {\n"
+              "\t\tcopy_flags |= CL_ZYGOTE_COPY_MNT_NS;\n"
+              "\t}\n"
+              "#endif\n"
+              "\tnew = copy_tree(old, old->mnt.mnt_root, copy_flags);\n",
+          )
+
+          # 3. fs/proc/task_mmu.c
+          patch_once(
+              "fs/proc/task_mmu.c",
+              "#include <linux/mm_inline.h>\n",
+              "#include <linux/mm_inline.h>\n"
+              "#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT\n"
+              "#include <linux/susfs_def.h>\n"
+              "#endif\n",
+          )
+
+          # 4. fs/readdir.c (compat_fillonedir)
+          p = Path("fs/readdir.c")
+          t = p.read_text(errors="ignore")
+          if "susfs_sus_ino_for_filldir64" not in t:
+              t = re.sub(
+                  r"(static int compat_fillonedir\([^)]*\)\s*\{[\s\S]*?if \(buf->result\)\s*return -EINVAL;\n)",
+                  r"\1#ifdef CONFIG_KSU_SUSFS_SUS_PATH\n"
+                  r"\tif (likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC) &&\n"
+                  r"\t    susfs_sus_ino_for_filldir64(ino)) {\n"
+                  r"\t\treturn 0;\n"
+                  r"\t}\n"
+                  r"#endif\n",
+                  t,
+                  count=1,
+              )
+              p.write_text(t)
+
+          # 5. kernel/sys.c (spoof uname)
+          patch_once(
+              "kernel/sys.c",
+              "SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)\n",
+              "#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME\n"
+              "extern void susfs_spoof_uname(struct new_utsname *tmp);\n"
+              "#endif\n"
+              "SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)\n",
+          )
+          patch_once(
+              "kernel/sys.c",
+              "\tmemcpy(&tmp, utsname(), sizeof(tmp));\n",
+              "\tmemcpy(&tmp, utsname(), sizeof(tmp));\n"
+              "#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME\n"
+              "\tsusfs_spoof_uname(&tmp);\n"
+              "#endif\n",
+          )
+          
+          # 6. fs/susfs.c (cegah early init menandai partisi sistem sebelum /product termount)
+          # 6. fs/susfs.c (matikan total susfs_auto_add_sus_ksu_default_mount saat early init / partisi sistem)
+          p = Path("fs/susfs.c")
+          if p.exists():
+              t = p.read_text(errors="ignore")
+              pat = r"(void\s+susfs_auto_add_sus_ksu_default_mount\s*\(\s*const\s+char\s+(?:__user\s+)?\*\s*(\w+)\s*\)\s*\{)"
+              def add_guard(m):
+                  arg = m.group(2)
+                  return (
+                      f"{m.group(1)}\n"
+                      f"\tchar early_buf[32];\n"
+                      f"\tlong copied;\n"
+                      f"\tif (unlikely(current->pid == 1 || !{arg}))\n"
+                      f"\t\treturn;\n"
+                      f"\tcopied = strncpy_from_user(early_buf, {arg}, sizeof(early_buf) - 1);\n"
+                      f"\tif (copied > 0) {{\n"
+                      f"\t\tearly_buf[copied] = '\\0';\n"
+                      f"\t\tif (!strncmp(early_buf, \"/system\", 7) ||\n"
+                      f"\t\t    !strncmp(early_buf, \"/vendor\", 7) ||\n"
+                      f"\t\t    !strncmp(early_buf, \"/product\", 8) ||\n"
+                      f"\t\t    !strncmp(early_buf, \"/odm\", 4))\n"
+                      f"\t\t\treturn;\n"
+                      f"\t}}\n"
+                  )
+              if "char early_buf[32];" not in t:
+                  new_t, n = re.subn(pat, add_guard, t, count=1)
+                  if n == 0:
+                      raise SystemExit("GAGAL patch susfs_auto_add_sus_ksu_default_mount di fs/susfs.c")
+                  p.write_text(new_t)
+                  print("OK: guard susfs_auto_add_sus_ksu_default_mount terpasang")
+          PY
+
+          find fs include kernel -name "*.rej" -delete
+
+          if [ -d KernelSU-Next ]; then
+            (
+              cd KernelSU-Next
+              cp /tmp/susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch /tmp/ksu_susfs.patch
+          patch -p1 --forward --batch --no-backup-if-mismatch < /tmp/ksu_susfs.patch || true
+          python3 -c 'import pathlib; p = pathlib.Path("kernel/selinux/selinux.h"); t = p.read_text(errors="ignore") if p.exists() else ""; ("susfs_is_sid_equal" not in t and p.exists()) and p.write_text(t + "\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\nbool susfs_is_sid_equal(void *sec, u32 sid2);\nu32 susfs_get_sid_from_name(const char *secctx_name);\nu32 susfs_get_current_sid(void);\nvoid susfs_set_zygote_sid(void);\nbool susfs_is_current_zygote_domain(void);\nvoid susfs_set_ksu_sid(void);\nbool susfs_is_current_ksu_domain(void);\nvoid susfs_set_init_sid(void);\nbool susfs_is_current_init_domain(void);\n#endif\n")'
+          python3 -c 'import pathlib; p = pathlib.Path("kernel/core/init.c"); t = p.read_text(errors="ignore") if p.exists() else ""; shim = "\n#ifdef CONFIG_KSU_SUSFS\n#include <linux/cred.h>\n#include <linux/sched.h>\n#include <linux/string.h>\nbool susfs_is_auto_add_sus_bind_mount_enabled = true;\nbool susfs_is_auto_add_sus_ksu_default_mount_enabled = false;\nbool susfs_is_auto_add_try_umount_for_bind_mount_enabled = true;\nbool susfs_is_current_ksu_domain(void) { return uid_eq(current_uid(), GLOBAL_ROOT_UID) || !strncmp(current->comm, \"ksud\", 4); }\nbool susfs_is_current_zygote_domain(void) { return !strncmp(current->comm, \"zygote\", 6); }\nvoid susfs_try_umount_all(uid_t uid) {}\nvoid ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid) {}\n#endif\n"; ("susfs_is_auto_add_sus_bind_mount_enabled" not in t and p.exists()) and p.write_text(t + shim)'
+
+              find . -name "*.rej" -exec echo "=== KSU SISA REJ: {} ===" \; -exec head -n 25 {} \;
+              find . -name "*.rej" -delete
+            )
+          fi
+          echo "CONFIG_KSU_SUSFS=y" >> "$DEFCONFIG"
+          echo "# CONFIG_KSU_SUSFS_SUS_PATH is not set" >> "$DEFCONFIG"
+          echo "# CONFIG_KSU_SUSFS_SUS_MOUNT is not set" >> "$DEFCONFIG"
+          echo "# CONFIG_KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT is not set" >> "$DEFCONFIG"
+          echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> "$DEFCONFIG"
+          echo "CONFIG_KSU_SUSFS_TRY_UMOUNT=y" >> "$DEFCONFIG"
+          echo "CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT=y" >> "$DEFCONFIG"
+          echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> "$DEFCONFIG"
+          echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> "$DEFCONFIG"
+          echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> "$DEFCONFIG"
+          echo "# CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG is not set" >> "$DEFCONFIG"
+
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("fs/namespace.c")
+          text = p.read_text()
+          old = "if (susfs_is_current_ksu_domain()) {"
+          new = "#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tif (susfs_is_current_ksu_domain()) {\n#else\n\tif (0) {\n#endif"
+          if old in text and "#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tif (susfs_is_current_ksu_domain())" not in text:
+              p.write_text(text.replace(old, new))
+          PY
+          
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("fs/susfs.c")
+          t = p.read_text(errors="ignore")
+          decl = "extern void ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid);\n"
+          if "extern void ksu_try_umount(" not in t:
+              p.write_text(t.replace("void susfs_try_umount(", decl + "void susfs_try_umount(", 1))
+          PY
+          echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> "$DEFCONFIG"
+          # Pengaman agar sysfs audio tidak memicu panic saat boot awal One UI 9
+          python3 -c '
+          import pathlib, re
+          for folder in ("sound", "drivers", "techpack"):
+              base = pathlib.Path(folder)
+              if not base.exists():
+                  continue
+              for p in base.rglob("*.[ch]"):
+                  txt = p.read_text(errors="ignore")
+                  if "sound card is not registered" in txt:
+                      new = re.sub(r"panic\s*\([^;]*sound card is not registered[^;]*\)\s*;", "return 0;", txt, flags=re.I)
+                      p.write_text(new)
+          '
+
+          # Opsi minimal Android 17 / One UI 9
+          echo "CONFIG_SECTION_MISMATCH_WARN_ONLY=y" >> "$DEFCONFIG"
+          echo "CONFIG_OVERLAY_FS=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS_XATTR=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS_POSIX_ACL=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS_ZIP=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS_ZIP_LZMA=y" >> "$DEFCONFIG"
+          echo "CONFIG_EROFS_FS_SECURITY=y" >> "$DEFCONFIG"
+          echo "CONFIG_SND_SOC_TAS2562=y" >> "$DEFCONFIG"
+          echo "CONFIG_PSI=y" >> "$DEFCONFIG"
+          echo "CONFIG_CGROUPS=y" >> "$DEFCONFIG"
+          echo "CONFIG_MEMCG=y" >> "$DEFCONFIG"
+          echo "CONFIG_BPF_SYSCALL=y" >> "$DEFCONFIG"
+          echo "CONFIG_CGROUP_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_STAGING=y" >> "$DEFCONFIG"
+          echo "CONFIG_LZ4_DECOMPRESS=y" >> "$DEFCONFIG"
+          echo "CONFIG_CRYPTO_LZ4=y" >> "$DEFCONFIG"
+          echo "CONFIG_CRYPTO_LZ4HC=y" >> "$DEFCONFIG"
+          echo "CONFIG_EXT4_FS=y" >> "$DEFCONFIG"
+          echo "CONFIG_EXT4_FS_POSIX_ACL=y" >> "$DEFCONFIG"
+          echo "CONFIG_EXT4_FS_SECURITY=y" >> "$DEFCONFIG"
+
+          # 1. Matikan Proteksi Keamanan Samsung (DEFEX, PROCA, FIVE, UH)
+          grep -vE '^(CONFIG_SECURITY_DEFEX|CONFIG_PROCA|CONFIG_FIVE|CONFIG_UH)=' "$DEFCONFIG" > "${DEFCONFIG}.tmp" && mv "${DEFCONFIG}.tmp" "$DEFCONFIG"
+          echo "CONFIG_SECURITY_DEFEX=n" >> "$DEFCONFIG"
+          echo "CONFIG_PROCA=n" >> "$DEFCONFIG"
+          echo "CONFIG_FIVE=n" >> "$DEFCONFIG"
+          echo "CONFIG_UH=n" >> "$DEFCONFIG"
+
+          # 2. SELinux Kompatibel Android Baru (sesuai pilihan workflow_dispatch)
+          grep -vE '^(CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE|CONFIG_SECURITY_SELINUX_DISABLE|CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE)=' "$DEFCONFIG" > "${DEFCONFIG}.tmp" && mv "${DEFCONFIG}.tmp" "$DEFCONFIG"
+          echo "CONFIG_SECURITY_SELINUX=y" >> "$DEFCONFIG"
+          echo "CONFIG_SECURITY_SELINUX_BOOTPARAM=y" >> "$DEFCONFIG"
+          echo "CONFIG_SECURITY_SELINUX_DISABLE=n" >> "$DEFCONFIG"
+          echo "CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE=0" >> "$DEFCONFIG"
+          
+          if [ "$SELINUX_MODE" = "Permissive" ]; then
+            echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
+            echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
+            python3 - <<'PY'
+          import pathlib, re
+
+          fs_path = pathlib.Path("security/selinux/selinuxfs.c")
+          if fs_path.exists():
+              t = fs_path.read_text(errors="ignore")
+              # 1. Abaikan semua percobaan userspace (init) menulis 1 ke /sys/fs/selinux/enforce
+              t = re.sub(
+                  r"(static\s+ssize_t\s+sel_write_enforce\s*\([^)]*\)\s*\{)",
+                  r"\1\n\t/* force permissive */\n\treturn count;",
+                  t,
+                  count=1,
+              )
+              # 2. Paksa nilai yang dibaca /sys/fs/selinux/enforce selalu '0'
+              t = re.sub(
+                  r"enforcing_enabled\s*\([^)]*\)",
+                  "0",
+                  t,
+              )
+              fs_path.write_text(t)
+
+          for p_str in ("security/selinux/selinuxfs.c", "security/selinux/hooks.c",):
+              p = pathlib.Path(p_str)
+              if not p.exists():
+                  continue
+              t = p.read_text(errors="ignore")
+              t = re.sub(r"enforcing_set\(([^,)]+),\s*[^)]+\)", r"enforcing_set(\1, 0)", t)
+              t = re.sub(r"enforcing_set\(([^,)]+)\)", r"enforcing_set(0)", t)
+              t = re.sub(r"(selinux_enforcing_boot\s*=\s*)[^;]+;", r"\g<1>0;", t)
+              p.write_text(t)
+          PY
+            echo "=== Cek sel_write_enforce (Permissive) ==="
+            grep -n -A 12 'sel_write_enforce(' security/selinux/selinuxfs.c | head -n 14
+          else
+            echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$DEFCONFIG"
+            echo "CONFIG_SECURITY_SELINUX_ALWAYS_ENFORCE=n" >> "$DEFCONFIG"
+            sed -i 's|selinux_enforcing_boot = 0|selinux_enforcing_boot = 1|g' security/selinux/hooks.c 2>/dev/null || true
+          fi
+
+          # Aktifkan pstore/ramoops agar log kernel tercatat jika terjadi early panic
+          echo "CONFIG_PSTORE=y" >> "$DEFCONFIG"
+          echo "CONFIG_PSTORE_CONSOLE=y" >> "$DEFCONFIG"
+          echo "CONFIG_PSTORE_PMSG=y" >> "$DEFCONFIG"
+          echo "CONFIG_PSTORE_RAM=y" >> "$DEFCONFIG"
+          echo "CONFIG_PANIC_TIMEOUT=5" >> "$DEFCONFIG"
+
+          # 3. Dependensi eBPF, Cgroups, BinderFS, dan Memfd untuk init Android 17
+          echo "CONFIG_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_BPF_SYSCALL=y" >> "$DEFCONFIG"
+          echo "CONFIG_BPF_JIT=y" >> "$DEFCONFIG"
+          echo "CONFIG_HAVE_EBPF_JIT=y" >> "$DEFCONFIG"
+          echo "CONFIG_CGROUP_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_NET_CLS_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_NET_ACT_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_BPF_EVENTS=y" >> "$DEFCONFIG"
+          echo "CONFIG_NETFILTER_XT_MATCH_BPF=y" >> "$DEFCONFIG"
+          echo "CONFIG_CGROUP_SCHED=y" >> "$DEFCONFIG"
+          echo "CONFIG_FAIR_GROUP_SCHED=y" >> "$DEFCONFIG"
+          echo "CONFIG_CFS_BANDWIDTH=y" >> "$DEFCONFIG"
+          echo "CONFIG_CGROUP_FREEZER=y" >> "$DEFCONFIG"
+          echo "CONFIG_CPUSETS=y" >> "$DEFCONFIG"
+          echo "CONFIG_MEMCG_SWAP=y" >> "$DEFCONFIG"
+          echo "CONFIG_BLK_CGROUP=y" >> "$DEFCONFIG"
+          echo "CONFIG_ANDROID_BINDERFS=y" >> "$DEFCONFIG"
+          echo "CONFIG_MEMFD_CREATE=y" >> "$DEFCONFIG"
+
+      - name: Menyimpan cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ccache
+          key: ccache-a52xq-susfs-v2-${{ inputs.varian }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-a52xq-susfs-v2-${{ inputs.varian }}-
+               
+      - name: Menyiapkan Lingkungan dan membangun Kernel
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export CLANG_PATH=$(pwd)/toolchain/clang/host/linux-x86/clang-r383902/bin
+          export GCC_PATH=$(pwd)/toolchain/toolchains-gcc-10.3.0/bin
+          export PATH="$CLANG_PATH:$GCC_PATH:$PATH"
+          export CCACHE_DIR=~/.ccache && ccache -M 4G
+          
+          GCC_PREFIX=$(basename $(ls $GCC_PATH/*-as | head -n 1) | sed 's/as$//')
+          echo "Detected GCC Prefix: $GCC_PREFIX"
+          mkdir -p out
+          SAFE_VARIAN="$(echo "${{ inputs.varian }}" | tr '+' '-')"
+          KERNEL_LOCALVER="-Daydream-${SAFE_VARIAN}"
+
+          touch .scmversion
+          sed -i '/^CONFIG_LOCALVERSION=/d' arch/arm64/configs/a52xq_defconfig
+          sed -i '/^CONFIG_LOCALVERSION_AUTO=/d' arch/arm64/configs/a52xq_defconfig
+          echo "CONFIG_LOCALVERSION=\"${KERNEL_LOCALVER}\"" >> arch/arm64/configs/a52xq_defconfig
+          echo "# CONFIG_LOCALVERSION_AUTO is not set" >> arch/arm64/configs/a52xq_defconfig
+
+          export PROJECT_NAME=a52xq
+          export CONFIG_DRV_BUILD_IN=y
+          export CONFIG_BUILD_ARM64_DT_OVERLAY=y
+          make O=out ARCH=arm64 a52xq_defconfig
+
+          # Kompilasi Image.gz dengan GNU ld dari toolchain GCC 10.3.0 (Binutils 2.36.1)
+          make -j$(nproc --all) O=out \
+            ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=${GCC_PREFIX} \
+            CROSS_COMPILE=${GCC_PREFIX} \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            LD=${GCC_PREFIX}ld \
+            AR=${GCC_PREFIX}ar \
+            NM=${GCC_PREFIX}nm \
+            OBJCOPY=${GCC_PREFIX}objcopy \
+            OBJDUMP=${GCC_PREFIX}objdump \
+            STRIP=${GCC_PREFIX}strip \
+            DTC_EXT=dtc \
+            KCFLAGS="-Wno-error" \
+            Image.gz
+
+
+      - name: Membungkus dengan AnyKernel3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ak3_work
+          gh release download Kernel_A52xq -p "a52xq-template.zip" -O template.zip --clobber
+          unzip -q template.zip -d ak3_work
+          rm -f template.zip ak3_work/Image ak3_work/Image.gz ak3_work/dtb ak3_work/dtb.img
+          cp out/arch/arm64/boot/Image.gz ak3_work/Image.gz
+          cd ak3_work
+          zip -r9 ../touchGrass-KSU-OC-a52xq-ak3.zip * -x "*.git*"
+
+      - name: Mengunggah Kernel ke Rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZ: Asia/Jakarta
+        run: |
+          STAMP=$(date '+%Y%m%d')
+          SAFE_VARIAN="$(echo "${{ inputs.varian }}" | tr '+' '-')"
+          VERSIONED_ZIP="Daydream-kernel-${SAFE_VARIAN}-build${{ github.run_number }}-${STAMP}.zip"
+          cp touchGrass-KSU-OC-a52xq-ak3.zip "$VERSIONED_ZIP"
+          gh release upload Kernel_A52xq "$VERSIONED_ZIP"
+          OLD_NOTES=$(gh release view Kernel_A52xq --json body --jq '.body')
+          NEW_ENTRY="- **${VERSIONED_ZIP}** (build${{ github.run_number }}, ${STAMP}) — Manager: KernelSU-Next v3.4.0 / v3.4.2 Reguler — $(git log -1 --pretty=%s)"
+          gh release edit Kernel_A52xq --notes "${OLD_NOTES}"$'\n'"${NEW_ENTRY}"
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: ccache-a52xq-susfs-v2-${{ inputs.varian }}-${{ github.run_id }}
