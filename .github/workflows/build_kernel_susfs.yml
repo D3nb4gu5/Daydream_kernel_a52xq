@@ -68,22 +68,11 @@ jobs:
           esac
           echo "=== Jalur DENGAN KernelSU-Next (legacy + manual hook) ==="
           rm -rf KernelSU-Next drivers/kernelsu
-          RAW_HOST="raw.githubusercontent"
-          RAW_HOST="${RAW_HOST}.com"
-          SETUP_URL="https://${RAW_HOST}/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
+          GH="https://github.com"
+          REPO="$GH/KernelSU-Next/KernelSU-Next.git"
+          git clone --depth=1 -b legacy-susfs "$REPO" KernelSU-Next \
+          || git clone --depth=1 -b legacy "$REPO" KernelSU-Next
 
-          curl -fsSL --retry 3 "$SETUP_URL" -o /tmp/ksu_setup.sh
-          head -n 1 /tmp/ksu_setup.sh | grep -q "^#!" || { echo "Gagal mengunduh setup.sh (bukan skrip shell)"; exit 1; }
-          KSU_REF="legacy"
-          bash /tmp/ksu_setup.sh "$KSU_REF"
-          (
-            cd KernelSU-Next
-            git fetch --unshallow 2>/dev/null || true
-            git fetch origin legacy --tags --force
-            git checkout -f refs/tags/v3.4.0-legacy
-            echo "KernelSU-Next HEAD: $(git log -1 --oneline)"
-            echo "KernelSU-Next KSU_VERSION count: $(git rev-list --count HEAD)"
-          )
           ln -sfn "$(pwd)/KernelSU-Next/kernel" drivers/kernelsu
           ls -la drivers/kernelsu
           python3 - <<'PY'
@@ -137,13 +126,6 @@ jobs:
            SUSFS_HOST="${SUSFS_HOST}.com"
           [ -d /tmp/susfs4ksu/.git ] || git clone --depth=1 --branch kernel-4.19 "https://${SUSFS_HOST}/simonpunk/susfs4ksu.git" /tmp/susfs4ksu
           
-          cd KernelSU-Next
-          KSU_PATCH=$(ls /tmp/susfs4ksu/kernel_patches/KernelSU/*.patch | head -n 1)
-          echo "Applying: $KSU_PATCH"
-          patch -p1 --forward --batch --no-backup-if-mismatch < "$KSU_PATCH" || true
-          find . -name "*.rej" -exec echo "=== REJ: {} ===" \; -exec cat {} \;
-          cd ..
-
            cp -rf /tmp/susfs4ksu/kernel_patches/fs/* fs/
            cp -rf /tmp/susfs4ksu/kernel_patches/include/linux/* include/linux/
 
