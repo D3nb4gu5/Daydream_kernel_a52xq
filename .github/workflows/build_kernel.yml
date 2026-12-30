@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Memeriksa kode sumber kernel
@@ -55,7 +55,7 @@ jobs:
             rm -rf a17_patches
           fi
           
-      - name: Mengonfigurasi Kernel (KernelSU Next Enforcing+Permissive+SUSFS)
+      - name: Mengonfigurasi Kernel (KernelSU Next Enforcing+Permissive)
         run: |
           DEFCONFIG="arch/arm64/configs/a52xq_defconfig"
           case "${{ inputs.varian }}" in
