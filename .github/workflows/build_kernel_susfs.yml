@@ -416,10 +416,17 @@ jobs:
                   cf.write_text(s_new)
                   print(f"OK: prctl hooked in {cf} -> {m.group(1).splitlines()[0]} args={args[:5]}")
                   hit += 1
-                  break
+                  break          
+          
           if hit == 0:
-              cands = [str(f) for f in sorted(Path("kernel").rglob("*.c")) if any(k in f.read_text(errors="ignore") for k in ("0xDEADBEEF", "KERNEL_SU_OPTION", "prctl"))]
-              raise SystemExit(f"GAGAL: handler prctl tidak ditemukan. Kandidat: {cands}")
+              semua_c = [str(f) for f in sorted(Path(".").rglob("*.c")) if "/." not in str(f)]
+              cocok = [
+                  str(f)
+                  for f in sorted(Path(".").rglob("*.c"))
+                  if any(k in f.read_text(errors="ignore").lower() for k in ("deadbeef", "ksu_install_magic", "supercall", "sys_reboot", "prctl"))
+              ]
+              raise SystemExit(f"Total .c={len(semua_c)} contoh={semua_c[:10]} | Cocok={cocok[:20]}")
+
 
 
           PY
