@@ -361,60 +361,55 @@ jobs:
               if (cmd == {c("CMD_SUSFS_ENABLE_LOG", "0x555a0")}) {{ {uid_chk} susfs_set_log(!!a); return 0; }}
               if (cmd == {c("CMD_SUSFS_ADD_OPEN_REDIRECT", "0x555c0")}) {{ {uid_chk} return susfs_add_open_redirect(a); }}
               if (cmd == {c("CMD_SUSFS_SHOW_VERSION", "0x555e1")}) {{ {uid_chk} return dc(a, "v1.5.5"); }}
-	if (cmd == {c("CMD_SUSFS_SHOW_ENABLED_FEATURES", "0x555e2")}) {{
-		char _feat[1024];
-		int _n = 0;
+          if (cmd == {c("CMD_SUSFS_SHOW_ENABLED_FEATURES", "0x555e2")}) {{
+              char _feat[1024];
+              int _n = 0;
 
-		{uid_chk}
-		_feat[0] = '\\0';
-#ifdef CONFIG_KSU_SUSFS
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SUS_PATH\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SUS_MOUNT\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SUS_KSTAT\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_SUS_OVERLAYFS
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SUS_OVERLAYFS\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_TRY_UMOUNT\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SPOOF_UNAME\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_ENABLE_LOG\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG\\n");
-#endif
-#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
-		_n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_OPEN_REDIRECT\\n");
-#endif
-		_feat[sizeof(_feat) - 1] = '\\0';
-		return dc(a, _feat);
-	}}
-
-              if (cmd == {c("CMD_SUSFS_SHOW_VARIANT", "0x555e3")}) {{ {uid_chk} return dc(a, "NON-GKI"); }}
-              return -ENOIOCTLCMD;
-              }}
+              {uid_chk}
+              _feat[0] = '\\0';
+          #ifdef CONFIG_KSU_SUSFS
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS\\n");
           #endif
-          """
+          #ifdef CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT\\n");
+          #endif
+          #ifdef CONFIG_KSU_SUSFS_SUS_PATH
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SUS_PATH\\n");
+          #endif
+          #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SUS_MOUNT\\n");
+          #endif
+          #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SUS_KSTAT\\n");
+          #endif
+          #ifdef CONFIG_KSU_SUSFS_SUS_OVERLAYFS
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SUS_OVERLAYFS\\n");
+          #endif
+          #ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_TRY_UMOUNT\\n");
+          #endif
+          #ifdef CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT\\n");
+          #endif
+          #ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SPOOF_UNAME\\n");
+          #endif
+          #ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_ENABLE_LOG\\n");
+          #endif
+          #ifdef CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS\\n");
+          #endif
+          #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG\\n");
+          #endif
+          #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+              _n += scnprintf(_feat + _n, sizeof(_feat) - _n, "CONFIG_KSU_SUSFS_OPEN_REDIRECT\\n");
+          #endif
+              _feat[sizeof(_feat) - 1] = '\\0';
+              return dc(a, _feat);
+          }}
+
               t = helper + "\n" + t
               p.write_text(t)
 
