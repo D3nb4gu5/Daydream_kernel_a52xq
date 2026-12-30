@@ -389,7 +389,7 @@ jobs:
               re.S,
               )
               if not m:
-              raise SystemExit("GAGAL: ksu_supercall_handle_ioctl tidak ditemukan")
+                  raise SystemExit("GAGAL: ksu_supercall_handle_ioctl tidak ditemukan")
               hook = (
               "\n#ifdef CONFIG_KSU_SUSFS\n"
               "\t{\n"
