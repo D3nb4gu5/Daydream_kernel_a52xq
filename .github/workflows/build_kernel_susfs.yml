@@ -352,8 +352,8 @@ jobs:
           static int dc(void __user *a, const char *s) {{
               return a ? (copy_to_user(a, s, strlen(s) + 1) ? -EFAULT : 0) : -EINVAL;
           }}
-
-          static int dh_ptr(unsigned int cmd, void __user *a) {{
+          
+          int dh_ptr(unsigned int cmd, void __user *a) {{
               if (cmd == {c("CMD_SUSFS_ADD_SUS_KSTAT", "0x55570")}) {{ {uid_chk} return susfs_add_sus_kstat(a); }}
               if (cmd == {c("CMD_SUSFS_UPDATE_SUS_KSTAT", "0x55571")}) {{ {uid_chk} return susfs_update_sus_kstat(a); }}
               if (cmd == {c("CMD_SUSFS_ADD_TRY_UMOUNT", "0x55580")}) {{ {uid_chk} return susfs_add_try_umount(a); }}
@@ -378,21 +378,46 @@ jobs:
           }}
           #endif
           """
-              t = helper + "\n" + t
-              t, n_prctl = re.subn(
-                  r"(int\s+ksu_handle_prctl\s*\([^)]*\)\s*\{)",
-                  r"\1\n#ifdef CONFIG_KSU_SUSFS\n\t{ int _s = dh_ptr((unsigned int)arg2, (void __user *)arg3); if (_s != -ENOIOCTLCMD) { if (arg5) (void)copy_to_user((void __user *)arg5, &_s, sizeof(_s)); return 0; } }\n#endif",
-                  t,
-                  count=1,
-              )
-              t, n_reboot = re.subn(
-                  r"(int\s+ksu_handle_sys_reboot\s*\([^)]*\)\s*\{)",
-                  r"\1\n#ifdef CONFIG_KSU_SUSFS\n\tif (magic1 == 0xDEADBEEF) { void __user *_p = arg ? *(void __user **)arg : NULL; int _s = dh_ptr(cmd, _p); if (_s != -ENOIOCTLCMD) return _s; }\n#endif",
-                  t,
-                  count=1,
-              )
-              print(f"OK: bridge hooked prctl={n_prctl}, reboot={n_reboot}")
+                   t = helper + "\n" + t
               p.write_text(t)
+
+              hit = 0
+              for cf in sorted(Path("kernel").rglob("*.c")):
+                  s = cf.read_text(errors="ignore")
+                  if "prctl" not in s or "0xDEADBEEF" not in s and "KERNEL_SU_OPTION" not in s:
+                      continue
+                  m = re.search(
+                      r"(int\s+\w*prctl\w*\s*\(([^)]*)\)\s*\{)",
+                      s,
+                  )
+                  if not m:
+                      continue
+                  args = [a.strip().split()[-1].lstrip("*") for a in m.group(2).split(",") if a.strip()]
+                  if len(args) < 5:
+                      continue
+                  opt, a2, a3, _, a5 = args[:5]
+                  hook = (
+                      f"\n#ifdef CONFIG_KSU_SUSFS\n"
+                      f"\tif ({opt} == 0xDEADBEEF) {{\n"
+                      f"\t\tint _s = dh_ptr((unsigned int){a2}, (void __user *){a3});\n"
+                      f"\t\tif (_s != -ENOIOCTLCMD) {{\n"
+                      f"\t\t\tif ({a5}) (void)copy_to_user((void __user *){a5}, &_s, sizeof(_s));\n"
+                      f"\t\t\treturn 0;\n"
+                      f"\t\t}}\n"
+                      f"\t}}\n"
+                      f"#endif"
+                  )
+                  decl = "" if cf.resolve() == p.resolve() else "\nextern int dh_ptr(unsigned int cmd, void __user *a);\n"
+                  s_new = s[:m.end()] + hook + s[m.end():]
+                  if decl:
+                      s_new = decl + s_new
+                  cf.write_text(s_new)
+                  print(f"OK: prctl hooked in {cf} -> {m.group(1).splitlines()[0]} args={args[:5]}")
+                  hit += 1
+                  break
+              if hit == 0:
+                  raise SystemExit("GAGAL: handler prctl tidak ditemukan di KernelSU-Next/kernel")
+
           PY
 
       - name: Lanjut Defconfig SUSFS
