@@ -314,7 +314,87 @@ jobs:
           fi
       - name: Bridge SUSFS
         run: |
-          cd KernelSU-Next && python3 -c 'import re;from pathlib import Path;d=dict(re.findall(r"#define\s+(CMD_SUSFS_\w+)\s+(\w+)",Path("../include/linux/susfs_def.h").read_text(errors="ignore")));c=lambda k,f:d.get(k,f);p=Path("kernel/supercall/supercall.c");t=p.read_text(errors="ignore");m="/* daydream_susfs_supercall_bridge */";r="return uid_eq(current_uid(),GLOBAL_ROOT_UID)?";h=m+"\n#ifdef CONFIG_KSU_SUSFS\n#include <linux/susfs.h>\n#include <linux/susfs_def.h>\n#include <linux/uaccess.h>\n#include <linux/cred.h>\n#include <linux/string.h>\nextern int susfs_add_sus_kstat(struct st_susfs_sus_kstat * __user u);\nextern int susfs_update_sus_kstat(struct st_susfs_sus_kstat * __user u);\nextern int susfs_add_try_umount(struct st_susfs_try_umount * __user u);\nextern int susfs_set_uname(struct st_susfs_uname * __user u);\nextern void susfs_set_log(bool e);\nextern int susfs_add_open_redirect(struct st_susfs_open_redirect * __user u);\nstatic int dc(void __user *a,const char *s){return a?(copy_to_user(a,s,strlen(s)+1)?-EFAULT:0):-EINVAL;}\nstatic int dh(unsigned int cmd,void __user **a4){void __user *a=a4?*a4:NULL;if(cmd=="+c("CMD_SUSFS_ADD_SUS_KSTAT","0x55570")+")"+r+"susfs_add_sus_kstat(a):-EPERM;if(cmd=="+c("CMD_SUSFS_UPDATE_SUS_KSTAT","0x55571")+")"+r+"susfs_update_sus_kstat(a):-EPERM;if(cmd=="+c("CMD_SUSFS_ADD_TRY_UMOUNT","0x55580")+")"+r+"susfs_add_try_umount(a):-EPERM;if(cmd=="+c("CMD_SUSFS_SET_UNAME","0x55590")+")"+r+"susfs_set_uname(a):-EPERM;if(cmd=="+c("CMD_SUSFS_ENABLE_LOG","0x555a0")+"){if(!uid_eq(current_uid(),GLOBAL_ROOT_UID))return -EPERM;susfs_set_log(!!a);return 0;}if(cmd=="+c("CMD_SUSFS_ADD_OPEN_REDIRECT","0x555c0")+")"+r+"susfs_add_open_redirect(a):-EPERM;if(cmd=="+c("CMD_SUSFS_SHOW_VERSION","0x555e1")+")"+r+"dc(a,\"v1.5.5\"):-EPERM;if(cmd=="+c("CMD_SUSFS_SHOW_ENABLED_FEATURES","0x555e2")+")"+r+"dc(a,\"CONFIG_KSU_SUSFS\\nCONFIG_KSU_SUSFS_SUS_KSTAT\\nCONFIG_KSU_SUSFS_TRY_UMOUNT\\nCONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT\\nCONFIG_KSU_SUSFS_SPOOF_UNAME\\nCONFIG_KSU_SUSFS_ENABLE_LOG\\nCONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS\\nCONFIG_KSU_SUSFS_OPEN_REDIRECT\\n\"):-EPERM;if(cmd=="+c("CMD_SUSFS_SHOW_VARIANT","0x555e3")+")"+r+"dc(a,\"NON-GKI\"):-EPERM;return -ENOIOCTLCMD;}\n#endif\n";(m not in t) and p.write_text(h+re.sub(r"(int\s+ksu_handle_sys_reboot\s*\([^)]*\)\s*\{)",r"\1\n#ifdef CONFIG_KSU_SUSFS\nif(magic1==0xDEADBEEF){int _s=dh(cmd,arg);if(_s!=-ENOIOCTLCMD)return _s;}\n#endif\n",t,count=1))'
+          cd KernelSU-Next && python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          defs = dict(
+              re.findall(
+                  r"#define\s+(CMD_SUSFS_\w+)\s+(\w+)",
+                  Path("../include/linux/susfs_def.h").read_text(errors="ignore"),
+              )
+          )
+          c = lambda k, f: defs.get(k, f)
+
+          p = Path("kernel/supercall/supercall.c")
+          if not p.exists():
+              p = Path("kernel/core_hook.c")
+          t = p.read_text(errors="ignore")
+          marker = "/* daydream_susfs_supercall_bridge */"
+
+          if marker not in t:
+              uid_chk = "if (!uid_eq(current_uid(), GLOBAL_ROOT_UID)) return -EPERM;"
+              helper = f"""
+          {marker}
+          #ifdef CONFIG_KSU_SUSFS
+          #include <linux/susfs.h>
+          #include <linux/susfs_def.h>
+          #include <linux/uaccess.h>
+          #include <linux/cred.h>
+          #include <linux/string.h>
+          extern int susfs_add_sus_kstat(struct st_susfs_sus_kstat __user *u);
+          extern int susfs_update_sus_kstat(struct st_susfs_sus_kstat __user *u);
+          extern int susfs_add_try_umount(struct st_susfs_try_umount __user *u);
+          extern int susfs_set_uname(struct st_susfs_uname __user *u);
+          extern void susfs_set_log(bool e);
+          extern int susfs_add_open_redirect(struct st_susfs_open_redirect __user *u);
+
+          static int dc(void __user *a, const char *s) {{
+              return a ? (copy_to_user(a, s, strlen(s) + 1) ? -EFAULT : 0) : -EINVAL;
+          }}
+
+          static int dh_ptr(unsigned int cmd, void __user *a) {{
+              if (cmd == {c("CMD_SUSFS_ADD_SUS_KSTAT", "0x55570")}) {{ {uid_chk} return susfs_add_sus_kstat(a); }}
+              if (cmd == {c("CMD_SUSFS_UPDATE_SUS_KSTAT", "0x55571")}) {{ {uid_chk} return susfs_update_sus_kstat(a); }}
+              if (cmd == {c("CMD_SUSFS_ADD_TRY_UMOUNT", "0x55580")}) {{ {uid_chk} return susfs_add_try_umount(a); }}
+              if (cmd == {c("CMD_SUSFS_SET_UNAME", "0x55590")}) {{ {uid_chk} return susfs_set_uname(a); }}
+              if (cmd == {c("CMD_SUSFS_ENABLE_LOG", "0x555a0")}) {{ {uid_chk} susfs_set_log(!!a); return 0; }}
+              if (cmd == {c("CMD_SUSFS_ADD_OPEN_REDIRECT", "0x555c0")}) {{ {uid_chk} return susfs_add_open_redirect(a); }}
+              if (cmd == {c("CMD_SUSFS_SHOW_VERSION", "0x555e1")}) {{ {uid_chk} return dc(a, "v1.5.5"); }}
+              if (cmd == {c("CMD_SUSFS_SHOW_ENABLED_FEATURES", "0x555e2")}) {{
+                  {uid_chk}
+                  return dc(a,
+                      "CONFIG_KSU_SUSFS\\n"
+                      "CONFIG_KSU_SUSFS_SUS_KSTAT\\n"
+                      "CONFIG_KSU_SUSFS_TRY_UMOUNT\\n"
+                      "CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT\\n"
+                      "CONFIG_KSU_SUSFS_SPOOF_UNAME\\n"
+                      "CONFIG_KSU_SUSFS_ENABLE_LOG\\n"
+                      "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS\\n"
+                      "CONFIG_KSU_SUSFS_OPEN_REDIRECT\\n");
+              }}
+              if (cmd == {c("CMD_SUSFS_SHOW_VARIANT", "0x555e3")}) {{ {uid_chk} return dc(a, "NON-GKI"); }}
+              return -ENOIOCTLCMD;
+          }}
+          #endif
+          """
+              t = helper + "\n" + t
+              t, n_prctl = re.subn(
+                  r"(int\s+ksu_handle_prctl\s*\([^)]*\)\s*\{)",
+                  r"\1\n#ifdef CONFIG_KSU_SUSFS\n\t{ int _s = dh_ptr((unsigned int)arg2, (void __user *)arg3); if (_s != -ENOIOCTLCMD) { if (arg5) (void)copy_to_user((void __user *)arg5, &_s, sizeof(_s)); return 0; } }\n#endif",
+                  t,
+                  count=1,
+              )
+              t, n_reboot = re.subn(
+                  r"(int\s+ksu_handle_sys_reboot\s*\([^)]*\)\s*\{)",
+                  r"\1\n#ifdef CONFIG_KSU_SUSFS\n\tif (magic1 == 0xDEADBEEF) { void __user *_p = arg ? *(void __user **)arg : NULL; int _s = dh_ptr(cmd, _p); if (_s != -ENOIOCTLCMD) return _s; }\n#endif",
+                  t,
+                  count=1,
+              )
+              print(f"OK: bridge hooked prctl={n_prctl}, reboot={n_reboot}")
+              p.write_text(t)
+          PY
+
       - name: Lanjut Defconfig SUSFS
         env:
           DEFCONFIG: arch/arm64/configs/a52xq_defconfig
