@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Memeriksa kode sumber kernel
+      - name: Memeriksa kode sumber Kernel
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
@@ -709,7 +709,7 @@ jobs:
           NEW_ENTRY="- **${VERSIONED_ZIP}** (build${{ github.run_number }}, ${STAMP}) — Manager: KernelSU-Next v3.4.0 / v3.4.2 Reguler — $(git log -1 --pretty=%s)"
           gh release edit Kernel_A52xq --notes "${OLD_NOTES}"$'\n'"${NEW_ENTRY}"
 
-      - name: Save ccache
+      - name: Menyimpan ccache
         if: always()
         uses: actions/cache/save@v4
         with:
