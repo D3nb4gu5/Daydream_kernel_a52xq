@@ -134,29 +134,6 @@ jobs:
            head -n 1 /tmp/ksu_hook.sh | grep -q "^#!" || { echo "Gagal mengunduh hook.sh (bukan skrip shell)"; exit 1; }
            bash /tmp/ksu_hook.sh
            grep -q "ksu_handle_sys_reboot" kernel/reboot.c && echo "Manual hook terpasang di kernel/reboot.c"
-           if ! grep -q "ksu_handle_sys_reboot" kernel/reboot.c; then
-             python3 - <<'PY'
-           from pathlib import Path
-           p = Path("kernel/reboot.c")
-           src = p.read_text()
-           decl = (
-               "#ifdef CONFIG_KSU\n"
-               "extern int ksu_handle_sys_reboot(int magic1, int magic2, "
-               "unsigned int cmd, void __user **arg);\n"
-               "#endif\n\n"
-           )
-           hook = (
-               "\n#ifdef CONFIG_KSU\n"
-               "\tksu_handle_sys_reboot(magic1, magic2, cmd, &arg);\n"
-               "#endif\n"
-           )
-           target = "SYSCALL_DEFINE4(reboot,"
-           idx = src.index(target)
-           brace = src.index("{", idx) + 1
-           p.write_text(src[:idx] + decl + src[idx:brace] + hook + src[brace:])
-           PY
-           fi
-
            echo "=== Cek manual hook KSU di fs/ dan kernel/ ==="
            for sym in ksu_handle_execveat ksu_handle_faccessat ksu_handle_stat ksu_handle_vfs_read ksu_handle_input_handle_event; do
              if grep -rn "$sym" fs/ kernel/ drivers/input/ >/dev/null 2>&1; then
