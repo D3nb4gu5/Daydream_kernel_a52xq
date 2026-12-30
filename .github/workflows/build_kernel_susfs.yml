@@ -381,18 +381,27 @@ jobs:
               t = helper + "\n" + t
               p.write_text(t)
 
-          info = []
-          for rel in ("kernel/supercall/supercall.c", "kernel/supercall/dispatch.c"):
-              fp = Path(rel)
-              if fp.exists():
-                  lines = fp.read_text(errors="ignore").splitlines()
-                  sigs = [
-                      f"{i+1}: {ln.strip()}"
-                      for i, ln in enumerate(lines)
-                      if any(k in ln for k in ("supercall", "dispatch", "ioctl", "reboot", "prctl", "magic", "MAGIC", "0x"))
-                  ]
-                  info.append(f"=== {rel} ===\n" + "\n".join(sigs[:25]))
-          raise SystemExit("\n".join(info))
+              dp = Path("kernel/supercall/dispatch.c")
+              ds = dp.read_text()
+              m = re.search(
+              r"(long\s+ksu_supercall_handle_ioctl\s*\([^)]*\)\s*\{)",
+              ds,
+              re.S,
+              )
+              if not m:
+              raise SystemExit("GAGAL: ksu_supercall_handle_ioctl tidak ditemukan")
+              hook = (
+              "\n#ifdef CONFIG_KSU_SUSFS\n"
+              "\t{\n"
+              "\t\tint _s = dh_ptr(cmd, argp);\n"
+              "\t\tif (_s != -ENOIOCTLCMD)\n"
+              "\t\t\treturn _s;\n"
+              "\t}\n"
+              "#endif"
+              )
+              ds = "extern int dh_ptr(unsigned int cmd, void __user *a);\n" + ds[:m.end()] + hook + ds[m.end():]
+              dp.write_text(ds)
+              print("OK: SUSFS hooked into ksu_supercall_handle_ioctl")
 
           PY
 
