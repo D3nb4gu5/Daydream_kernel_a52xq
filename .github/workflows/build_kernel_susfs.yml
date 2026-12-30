@@ -409,7 +409,12 @@ jobs:
               _feat[sizeof(_feat) - 1] = '\\0';
               return dc(a, _feat);
           }}
-
+          if (cmd == {c("CMD_SUSFS_SHOW_VARIANT", "0x555e3")}) {{ {uid_chk} return dc(a, "NON-GKI"); }}
+          return -ENOIOCTLCMD;
+          }}
+          #endif
+          """
+          
               t = helper + "\n" + t
               p.write_text(t)
 
