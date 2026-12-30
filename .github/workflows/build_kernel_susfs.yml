@@ -375,7 +375,7 @@ jobs:
               }}
               if (cmd == {c("CMD_SUSFS_SHOW_VARIANT", "0x555e3")}) {{ {uid_chk} return dc(a, "NON-GKI"); }}
               return -ENOIOCTLCMD;
-          }}
+              }}
           #endif
           """
               t = helper + "\n" + t
@@ -384,12 +384,14 @@ jobs:
               hit = 0
               for cf in sorted(Path("kernel").rglob("*.c")):
                   s = cf.read_text(errors="ignore")
-                  if "prctl" not in s or "0xDEADBEEF" not in s and "KERNEL_SU_OPTION" not in s:
-                      continue
+                  if "0xDEADBEEF" not in s and "KERNEL_SU_OPTION" not in s:
+                    continue
                   m = re.search(
-                      r"(int\s+\w*prctl\w*\s*\(([^)]*)\)\s*\{)",
-                      s,
+                  r"(int\s+\w*(?:prctl|supercall)\w*\s*\(([^)]*)\)\s*\{)",
+                  s,
+                  re.S,
                   )
+
                   if not m:
                       continue
                   args = [a.strip().split()[-1].lstrip("*") for a in m.group(2).split(",") if a.strip()]
@@ -415,8 +417,10 @@ jobs:
                   print(f"OK: prctl hooked in {cf} -> {m.group(1).splitlines()[0]} args={args[:5]}")
                   hit += 1
                   break
-              if hit == 0:
-                  raise SystemExit("GAGAL: handler prctl tidak ditemukan di KernelSU-Next/kernel")
+          if hit == 0:
+              cands = [str(f) for f in sorted(Path("kernel").rglob("*.c")) if any(k in f.read_text(errors="ignore") for k in ("0xDEADBEEF", "KERNEL_SU_OPTION", "prctl"))]
+              raise SystemExit(f"GAGAL: handler prctl tidak ditemukan. Kandidat: {cands}")
+
 
           PY
 
