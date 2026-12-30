@@ -405,25 +405,25 @@ jobs:
               sp = Path("../kernel/sys.c")
               ss = sp.read_text(errors="ignore")
               if "daydream_susfs_prctl" not in ss:
-              pm = re.search(r"(SYSCALL_DEFINE5\s*\(\s*prctl\s*,[^)]*\)\s*\{)", ss, re.S)
-              if not pm:
-                  raise SystemExit("GAGAL: SYSCALL_DEFINE5(prctl, ...) tidak ditemukan di kernel/sys.c")
-              phook = (
-                  "\n/* daydream_susfs_prctl */\n"
-                  "#ifdef CONFIG_KSU_SUSFS\n"
-                  "\tif (option == 0xDEADBEEF) {\n"
-                  "\t\textern int dh_ptr(unsigned int cmd, void __user *a);\n"
-                  "\t\tint _s = dh_ptr((unsigned int)arg2, (void __user *)arg3);\n"
-                  "\t\tif (_s != -ENOIOCTLCMD) {\n"
-                  "\t\t\tif (arg5)\n"
-                  "\t\t\t\t(void)copy_to_user((void __user *)arg5, &_s, sizeof(_s));\n"
-                  "\t\t\treturn 0;\n"
-                  "\t\t}\n"
-                  "\t}\n"
-                  "#endif"
-              )
-              sp.write_text(ss[:pm.end()] + phook + ss[pm.end():])
-              print("OK: SUSFS hooked into SYSCALL_DEFINE5(prctl)")
+                 pm = re.search(r"(SYSCALL_DEFINE5\s*\(\s*prctl\s*,[^)]*\)\s*\{)", ss, re.S)
+                 if not pm:
+                      raise SystemExit("GAGAL: SYSCALL_DEFINE5(prctl, ...) tidak ditemukan di kernel/sys.c")
+                 phook = (
+                      "\n/* daydream_susfs_prctl */\n"
+                      "#ifdef CONFIG_KSU_SUSFS\n"
+                      "\tif (option == 0xDEADBEEF) {\n"
+                      "\t\textern int dh_ptr(unsigned int cmd, void __user *a);\n"
+                      "\t\tint _s = dh_ptr((unsigned int)arg2, (void __user *)arg3);\n"
+                      "\t\tif (_s != -ENOIOCTLCMD) {\n"
+                      "\t\t\tif (arg5)\n"
+                      "\t\t\t\t(void)copy_to_user((void __user *)arg5, &_s, sizeof(_s));\n"
+                      "\t\t\treturn 0;\n"
+                      "\t\t}\n"
+                      "\t}\n"
+                      "#endif"
+                 )
+                 sp.write_text(ss[:pm.end()] + phook + ss[pm.end():])
+                 print("OK: SUSFS hooked into SYSCALL_DEFINE5(prctl)")
 
           PY
 
@@ -591,10 +591,12 @@ jobs:
       - name: Menyimpan cache
         uses: actions/cache/restore@v4
         with:
-          path: ~/.ccache
-          key: ccache-a52xq-susfs-v2-${{ inputs.varian }}-${{ github.run_id }}
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-a52xq-susfs-v3-${{ inputs.varian }}-${{ github.run_id }}
           restore-keys: |
-            ccache-a52xq-susfs-v2-${{ inputs.varian }}-
+            ccache-a52xq-susfs-v3-${{ inputs.varian }}-
+            ccache-a52xq-susfs-v3-
+
                
       - name: Menyiapkan Lingkungan dan membangun Kernel
         run: |
@@ -603,7 +605,11 @@ jobs:
           export CLANG_PATH=$(pwd)/toolchain/clang/host/linux-x86/clang-r383902/bin
           export GCC_PATH=$(pwd)/toolchain/toolchains-gcc-10.3.0/bin
           export PATH="$CLANG_PATH:$GCC_PATH:$PATH"
-          export CCACHE_DIR=~/.ccache && ccache -M 4G
+          export CCACHE_DIR="${{ github.workspace }}/.ccache"
+          export USE_CCACHE=1
+          mkdir -p "$CCACHE_DIR"
+          ccache -M 4G
+          ccache -z
           
           GCC_PREFIX=$(basename $(ls $GCC_PATH/*-as | head -n 1) | sed 's/as$//')
           echo "Detected GCC Prefix: $GCC_PREFIX"
@@ -625,7 +631,7 @@ jobs:
           # Kompilasi Image.gz dengan GNU ld dari toolchain GCC 10.3.0 (Binutils 2.36.1)
           make -j$(nproc --all) O=out \
             ARCH=arm64 \
-            CC=clang \
+            CC="ccache clang" \
             CLANG_TRIPLE=${GCC_PREFIX} \
             CROSS_COMPILE=${GCC_PREFIX} \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
@@ -638,7 +644,7 @@ jobs:
             DTC_EXT=dtc \
             KCFLAGS="-Wno-error" \
             Image.gz
-
+            ccache -s
 
       - name: Membungkus dengan AnyKernel3
         env:
@@ -670,5 +676,6 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: ~/.ccache
-          key: ccache-a52xq-susfs-v2-${{ inputs.varian }}-${{ github.run_id }}
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-a52xq-susfs-v3-${{ inputs.varian }}-${{ github.run_id }}
+
