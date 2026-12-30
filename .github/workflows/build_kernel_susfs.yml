@@ -378,7 +378,7 @@ jobs:
           }}
           #endif
           """
-                   t = helper + "\n" + t
+              t = helper + "\n" + t
               p.write_text(t)
 
               hit = 0
