@@ -402,6 +402,28 @@ jobs:
               ds = "extern int dh_ptr(unsigned int cmd, void __user *a);\n" + ds[:m.end()] + hook + ds[m.end():]
               dp.write_text(ds)
               print("OK: SUSFS hooked into ksu_supercall_handle_ioctl")
+              sp = Path("../kernel/sys.c")
+              ss = sp.read_text(errors="ignore")
+              if "daydream_susfs_prctl" not in ss:
+              pm = re.search(r"(SYSCALL_DEFINE5\s*\(\s*prctl\s*,[^)]*\)\s*\{)", ss, re.S)
+              if not pm:
+                  raise SystemExit("GAGAL: SYSCALL_DEFINE5(prctl, ...) tidak ditemukan di kernel/sys.c")
+              phook = (
+                  "\n/* daydream_susfs_prctl */\n"
+                  "#ifdef CONFIG_KSU_SUSFS\n"
+                  "\tif (option == 0xDEADBEEF) {\n"
+                  "\t\textern int dh_ptr(unsigned int cmd, void __user *a);\n"
+                  "\t\tint _s = dh_ptr((unsigned int)arg2, (void __user *)arg3);\n"
+                  "\t\tif (_s != -ENOIOCTLCMD) {\n"
+                  "\t\t\tif (arg5)\n"
+                  "\t\t\t\t(void)copy_to_user((void __user *)arg5, &_s, sizeof(_s));\n"
+                  "\t\t\treturn 0;\n"
+                  "\t\t}\n"
+                  "\t}\n"
+                  "#endif"
+              )
+              sp.write_text(ss[:pm.end()] + phook + ss[pm.end():])
+              print("OK: SUSFS hooked into SYSCALL_DEFINE5(prctl)")
 
           PY
 
