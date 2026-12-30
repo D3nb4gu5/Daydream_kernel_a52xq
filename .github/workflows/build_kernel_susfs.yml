@@ -381,53 +381,18 @@ jobs:
               t = helper + "\n" + t
               p.write_text(t)
 
-              hit = 0
-              for cf in sorted(Path("kernel").rglob("*.c")):
-                  s = cf.read_text(errors="ignore")
-                  if "0xDEADBEEF" not in s and "KERNEL_SU_OPTION" not in s:
-                    continue
-                  m = re.search(
-                  r"(int\s+\w*(?:prctl|supercall)\w*\s*\(([^)]*)\)\s*\{)",
-                  s,
-                  re.S,
-                  )
-
-                  if not m:
-                      continue
-                  args = [a.strip().split()[-1].lstrip("*") for a in m.group(2).split(",") if a.strip()]
-                  if len(args) < 5:
-                      continue
-                  opt, a2, a3, _, a5 = args[:5]
-                  hook = (
-                      f"\n#ifdef CONFIG_KSU_SUSFS\n"
-                      f"\tif ({opt} == 0xDEADBEEF) {{\n"
-                      f"\t\tint _s = dh_ptr((unsigned int){a2}, (void __user *){a3});\n"
-                      f"\t\tif (_s != -ENOIOCTLCMD) {{\n"
-                      f"\t\t\tif ({a5}) (void)copy_to_user((void __user *){a5}, &_s, sizeof(_s));\n"
-                      f"\t\t\treturn 0;\n"
-                      f"\t\t}}\n"
-                      f"\t}}\n"
-                      f"#endif"
-                  )
-                  decl = "" if cf.resolve() == p.resolve() else "\nextern int dh_ptr(unsigned int cmd, void __user *a);\n"
-                  s_new = s[:m.end()] + hook + s[m.end():]
-                  if decl:
-                      s_new = decl + s_new
-                  cf.write_text(s_new)
-                  print(f"OK: prctl hooked in {cf} -> {m.group(1).splitlines()[0]} args={args[:5]}")
-                  hit += 1
-                  break          
-          
-          if hit == 0:
-              semua_c = [str(f) for f in sorted(Path(".").rglob("*.c")) if "/." not in str(f)]
-              cocok = [
-                  str(f)
-                  for f in sorted(Path(".").rglob("*.c"))
-                  if any(k in f.read_text(errors="ignore").lower() for k in ("deadbeef", "ksu_install_magic", "supercall", "sys_reboot", "prctl"))
-              ]
-              raise SystemExit(f"Total .c={len(semua_c)} contoh={semua_c[:10]} | Cocok={cocok[:20]}")
-
-
+          info = []
+          for rel in ("kernel/supercall/supercall.c", "kernel/supercall/dispatch.c"):
+              fp = Path(rel)
+              if fp.exists():
+                  lines = fp.read_text(errors="ignore").splitlines()
+                  sigs = [
+                      f"{i+1}: {ln.strip()}"
+                      for i, ln in enumerate(lines)
+                      if any(k in ln for k in ("supercall", "dispatch", "ioctl", "reboot", "prctl", "magic", "MAGIC", "0x"))
+                  ]
+                  info.append(f"=== {rel} ===\n" + "\n".join(sigs[:25]))
+          raise SystemExit("\n".join(info))
 
           PY
 
